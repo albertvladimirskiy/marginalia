@@ -52,7 +52,7 @@ export function Write({ id }: { id: string }) {
         )}
       </div>
       <Editor draftId={id} preview={draft.kind === 'chapter' || draft.kind === 'scratch'} minWords={draft.kind === 'scratch' ? MIN_DAILY_WORDS : undefined} />
-      {draft.imitation?.judgment && <ImitationResult judgment={draft.imitation.judgment} />}
+      {draft.imitation?.judgment && <ImitationResult judgment={draft.imitation.judgment} unverified={draft.imitation.unverified} />}
       <p className="hide-in-focus" style={{ marginTop: 32 }}>
         <button onClick={remove}>Delete this draft</button>
       </p>

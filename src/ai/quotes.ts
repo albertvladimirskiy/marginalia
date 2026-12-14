@@ -3,7 +3,7 @@
  * the student's text, snap near-misses (curly quotes, case, whitespace, dashes, ellipses) to the
  * words actually on the page, and report the rest as unverified. Pure.
  */
-import type { Feedback, Round2 } from './schemas';
+import type { Feedback, ImitationJudgment, Round2 } from './schemas';
 
 /** Lowercased, straightened, whitespace-collapsed text with, for each char, where it came from. */
 function fold(s: string): { text: string; at: number[] } {
@@ -102,6 +102,11 @@ export function verifyFeedback(f: Feedback, draft: string): { feedback: Feedback
 export function verifyRound2(r: Round2, draft2: string): { round2: Round2; unverified: string[] } {
   const v = verifyQuote(r.evidence, draft2);
   return { round2: { ...r, evidence: v.text }, unverified: v.status === 'missing' ? [r.evidence] : [] };
+}
+
+export function verifyImitation(j: ImitationJudgment, attempt: string): { judgment: ImitationJudgment; unverified: string[] } {
+  const v = verifyQuote(j.evidence, attempt);
+  return { judgment: { ...j, evidence: v.text }, unverified: v.status === 'missing' ? [j.evidence] : [] };
 }
 
 /** The message the model gets when quotes are not verbatim, or null when all are. */

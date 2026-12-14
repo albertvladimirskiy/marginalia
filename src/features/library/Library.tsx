@@ -181,7 +181,7 @@ function GymSession({ draftId }: { draftId: string }) {
     try {
       const fresh = await db.drafts.get(draftId);
       const r = await judgeImitation(master!, draft!.imitation!.technique, fresh?.text ?? '');
-      if (r.ok) await db.drafts.update(draftId, { imitation: { ...draft!.imitation!, judgment: r.data } });
+      if (r.ok) await db.drafts.update(draftId, { imitation: { ...draft!.imitation!, judgment: r.data, unverified: r.unverified } });
       else setRaw(r.raw);
     } catch (e) {
       setError(toAiError(e).message);
@@ -208,7 +208,7 @@ function GymSession({ draftId }: { draftId: string }) {
       </div>
       {error && <p className="note error" role="alert">{error}</p>}
       {raw && <div className="card prose" style={{ whiteSpace: 'pre-wrap', marginTop: 16 }}>{raw}</div>}
-      {draft.imitation.judgment && <ImitationResult judgment={draft.imitation.judgment} />}
+      {draft.imitation.judgment && <ImitationResult judgment={draft.imitation.judgment} unverified={draft.imitation.unverified} />}
     </div>
   );
 }

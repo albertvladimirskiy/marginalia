@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locate, quoteProblem, verifyFeedback, verifyQuote, verifyRound2 } from '../ai/quotes';
+import { locate, quoteProblem, verifyFeedback, verifyImitation, verifyQuote, verifyRound2 } from '../ai/quotes';
 import type { Feedback, Round2 } from '../ai/schemas';
 
 const draft = 'The rain stopped.\n\nMara stood at the window—she didn’t move for a long time. “Go,” he said. The kettle ticked as it cooled.';
@@ -72,5 +72,14 @@ describe('verifyRound2 and quoteProblem', () => {
   it('words the problem for the model, or says nothing', () => {
     expect(quoteProblem([])).toBeNull();
     expect(quoteProblem(['a b'])).toContain('"a b"');
+  });
+});
+
+describe('verifyImitation', () => {
+  const j = { technique_captured: 'partially', evidence: 'the lamps went on', copying_risk: 'low', copying_note: 'n', advice: 'a', score: 3 } as const;
+  it('snaps a near-miss to the attempt and flags a made-up quote', () => {
+    const attempt = 'Then, the Lamps went on, one by one.';
+    expect(verifyImitation({ ...j }, attempt)).toMatchObject({ judgment: { evidence: 'the Lamps went on' }, unverified: [] });
+    expect(verifyImitation({ ...j, evidence: 'a quote nobody wrote' }, attempt).unverified).toEqual(['a quote nobody wrote']);
   });
 });

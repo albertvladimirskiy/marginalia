@@ -4,7 +4,10 @@ import { weekday } from './dates';
 
 export type Slot = TrackId | 'project' | 'longform' | 'review';
 
-/** Sun review · Mon essay · Tue fiction · Wed philosophy · Thu style · Fri long project · Sat long-form. */
+/**
+ * Sun review · Mon essay · Tue fiction · Wed philosophy · Thu style · Fri long project · Sat long-form.
+ * While Foundations 15-20 are unfinished the style slot serves them, unless the rotation already has a Foundations day.
+ */
 export const DEFAULT_ROTATION: Slot[] = ['review', 'essay', 'fiction', 'philosophy', 'style', 'project', 'longform'];
 
 /** Saturday long-form days cycle through these tracks. */
@@ -63,7 +66,7 @@ export function planToday(input: PlanInput): TodayPlan {
       }
     }
   } else if (slot !== 'project' && slot !== 'review') {
-    track = slot;
+    track = slot === 'style' && !input.rotation.includes('foundations') && nextInTrack('foundations', syllabus, completed) ? 'foundations' : slot;
   }
 
   const entry = (track && nextInTrack(track, syllabus, completed)) ?? anyNext(syllabus, completed);

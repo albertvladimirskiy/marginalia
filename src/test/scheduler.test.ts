@@ -46,10 +46,20 @@ describe('planToday', () => {
     expect(planToday({ ...base, date: '2026-11-09', completed })).toMatchObject({ kind: 'lesson', lessonId: 'e-01' });
     expect(planToday({ ...base, date: '2026-11-10', completed })).toMatchObject({ kind: 'lesson', lessonId: 'fi-01' });
     expect(planToday({ ...base, date: '2026-11-11', completed })).toMatchObject({ kind: 'lesson', lessonId: 'p-01' });
-    expect(planToday({ ...base, date: '2026-11-12', completed })).toMatchObject({ kind: 'lesson', lessonId: 'st-01' });
+    expect(planToday({ ...base, date: '2026-11-12', completed })).toMatchObject({ kind: 'lesson', lessonId: 'f-15' }); // style day, while Foundations 15-20 remain
     expect(planToday({ ...base, date: '2026-11-13', completed }).kind).toBe('project');
     expect(planToday({ ...base, date: '2026-11-14', completed })).toMatchObject({ kind: 'lesson', longform: true });
     expect(planToday({ ...base, date: '2026-11-15', completed }).kind).toBe('review');
+  });
+
+  it('serves Foundations 15-20 on style days, then returns the slot to style', () => {
+    const foundations = SYLLABUS.filter((e) => e.track === 'foundations').map((e) => e.id);
+    expect(planToday({ ...base, date: '2026-11-12', completed: new Set([...fortnight, 'f-15', 'f-16']) })).toMatchObject({ lessonId: 'f-17' });
+    expect(planToday({ ...base, date: '2026-11-12', completed: new Set(foundations) })).toMatchObject({ lessonId: 'st-01' });
+    // A rotation that already has a Foundations day keeps its style day for style.
+    const rotation = [...base.rotation];
+    rotation[1] = 'foundations';
+    expect(planToday({ ...base, rotation, date: '2026-11-12', completed: new Set(fortnight) })).toMatchObject({ lessonId: 'st-01' });
   });
 
   it('cycles long-form days through tracks', () => {

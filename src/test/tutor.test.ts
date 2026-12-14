@@ -15,7 +15,7 @@ vi.mock('../ai/client', () => ({
     return { text: replies.shift() ?? '{}' };
   },
 }));
-const { getFeedback } = await import('../ai/tutor');
+const { getFeedback, judgeImitation } = await import('../ai/tutor');
 const { updateSettings } = await import('../lib/settings');
 
 const DRAFT = 'The rain stopped. Mara stood at the window and she felt the cold. She saw the kettle. She felt tired.';
@@ -101,5 +101,24 @@ describe('getFeedback', () => {
     const r = await getFeedback(lesson, DRAFT, { min: 50, max: 200 });
     expect(calls).toHaveLength(2);
     expect(r).toMatchObject({ ok: true, unverified: ['invented words'] });
+  });
+});
+
+describe('judgeImitation', () => {
+  const master = { id: 'm', name: 'Hemingway', method: 'plain words', avoid: 'x' } as unknown as Parameters<typeof judgeImitation>[0];
+  const ATTEMPT = 'The lamps went on one by one. Nobody spoke.';
+  const judgment = (evidence: string) => JSON.stringify({ technique_captured: 'yes', evidence, copying_risk: 'low', copying_note: 'n', advice: 'a', score: 4 });
+
+  it('accepts a verbatim quote in one call', async () => {
+    replies = [judgment('Nobody spoke.')];
+    expect(await judgeImitation(master, 'plain words', ATTEMPT)).toMatchObject({ ok: true, unverified: [] });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('asks once for a repair when the quote is not in the attempt, and flags it if still wrong', async () => {
+    replies = [judgment('a made-up line'), judgment('another made-up line')];
+    const r = await judgeImitation(master, 'plain words', ATTEMPT);
+    expect(calls).toHaveLength(2);
+    expect(r).toMatchObject({ ok: true, unverified: ['a made-up line'] });
   });
 });

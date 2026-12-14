@@ -3,7 +3,7 @@ import { WEAKNESS_LABELS } from '../../ai/schemas';
 import { DIMENSION_LABELS } from '../../ai/dimensions';
 
 /** Shown under a quote the mentor gave that is not in the student's text word for word. */
-function NotFound() {
+export function NotFound() {
   return <p className="small muted" style={{ marginTop: 0 }}>Not found word for word in your text. Treat this one as the mentor’s paraphrase.</p>;
 }
 
