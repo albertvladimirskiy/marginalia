@@ -11,6 +11,7 @@ import { Studio } from './features/studio/Studio';
 import { Archive } from './features/archive/Archive';
 import { Settings } from './features/settings/Settings';
 import { UpdateBanner } from './features/UpdateBanner';
+import { Drill } from './features/drill/Drill';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { LinkDevice } from './features/sync/LinkDevice';
 import { SyncBadge } from './features/sync/SyncBadge';
@@ -52,6 +53,7 @@ export function App() {
     case 'library': page = <Library sub={parts[1]} />; break;
     case 'studio': page = <Studio id={parts[1]} />; break;
     case 'archive': page = <Archive id={parts[1]} />; break;
+    case 'drill': page = <Drill />; break;
     case 'settings': page = <Settings />; break;
     default: page = <Today />;
   }
