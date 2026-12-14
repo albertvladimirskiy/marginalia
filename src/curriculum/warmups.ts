@@ -43,6 +43,14 @@ export const WARMUPS: Record<string, string> = {
   'st-03': 'Write a paragraph in the voice you use with your closest friend.',
   'c-01': 'Write down ten things you saw, heard or smelled on your way here today, one line each.',
   'c-02': 'Write single sentences about small things: a key, a cup, a window. Make each one complete.',
+  'e-05': 'Write down an opinion you hold, then argue against it as well as you can, as the smartest person who disagrees.',
+  'fi-05': 'Write about a time you said one thing while thinking another. Put both tracks on the page at once.',
+  'st-04': 'Copy out, slowly, a favorite sentence by someone else. Then change one word and see what breaks.',
+  'e-06': 'Write down something you keep putting off. Do not defend it. Follow the thought wherever it goes for five minutes.',
+  'fi-06': 'Describe a place you were stuck in for too long: an airport, a waiting room, a small town. Let the place do the talking.',
+  'p-05': 'Write about something small you did that you have never quite admitted was unkind. Defend it as if you were on trial.',
+  'st-05': 'Write a paragraph confessing a petty vanity, in a voice that keeps interrupting itself.',
+  'p-06': 'Write a two-sentence story in which a rule is obeyed to a bad end.',
 };
 
 const TRACK_POOLS: Record<TrackId, string[]> = {

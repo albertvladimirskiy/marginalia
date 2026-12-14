@@ -37,9 +37,12 @@ export function toNumber(s: string): number | null {
   return null;
 }
 
+/** Drops a trailing scope ("in the whole piece") but not a listed item that starts with "in" ("..., in summary"). */
+const noScope = (s: string) => s.replace(/(?<!,)\s+(?:in|throughout|across)\s+(?:the|this|your|each|every|a|an|whole|entire|any)\b.*$/i, '');
+
 /** "was/were in the whole piece" -> ["was", "were"]; '"to be"' -> every form of to be. */
 function itemsOf(raw: string): string[] {
-  const cleaned = raw.replace(/[“”"]/g, '').replace(/\s+(?:in|throughout|across)\s+.*$/i, '').trim().toLowerCase();
+  const cleaned = noScope(raw.replace(/[“”"]/g, '')).trim().toLowerCase();
   if (cleaned === 'to be') return TO_BE.slice();
   return cleaned.split(/\s*(?:,|\/|\bor\b|\band\b)\s*/).map((t) => t.replace(/[’]/g, "'").trim()).filter(Boolean);
 }
@@ -103,9 +106,9 @@ export function recognise(constraint: string): Rule[] {
     const limit = toNumber(m[1]!);
     const items = itemsOf(m[2]!);
     if (limit === null || !items.length) continue;
-    const what = m[2]!.replace(/[“”"]/g, '').replace(/\s+(?:in|throughout|across)\s+.*$/i, '').trim();
+    const what = noScope(m[2]!.replace(/[“”"]/g, '')).trim();
     rules.push(
-      rule(`At most ${limit} of ${what}`, (text) => {
+      rule(`At most ${limit} uses of ${what}`, (text) => {
         const n = [...occurrences(text, items).values()].reduce((a, b) => a + b, 0);
         return { ok: n <= limit, detail: `${n} so far` };
       }),

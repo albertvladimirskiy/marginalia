@@ -20,7 +20,7 @@ Daily writing tutor PWA. Vite + React 19 + TypeScript (strict, `noUncheckedIndex
 - `src/lib/scheduler.ts` (rotation) and `src/lib/streak.ts` are pure and unit-tested; keep them free of React and Dexie.
 - `src/features/session/Session.tsx`: the step machine (warmup → lesson → study → draft → feedback → revise → reflect → done). Session drafts are created once via `ensureDraft`; read their ids from the live session row. A finished session renders `SessionRecord` (the history view); it must never trigger lesson generation.
 - `src/data/sessionMarkdown.ts`: pure session → Markdown (feedback written out), used by the ZIP export.
-- Curriculum: `src/curriculum/syllabus.ts` (rows per track), 37 written lessons in `foundations-*.ts` and `level1-*.ts` (a test requires every level-1 entry to have one). Some model passages are labelled original demonstrations where no public-domain text fit.
+- Curriculum: `src/curriculum/syllabus.ts` (rows per track), 45 written lessons in `foundations-*.ts`, `level1-*.ts` and `level2-*.ts` (a test requires every level-1 entry to have one; level-2 lessons are written in arrival order). Some model passages are labelled original demonstrations where no public-domain text fit.
 
 ## Conventions
 
