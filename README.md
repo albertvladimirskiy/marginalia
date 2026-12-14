@@ -2,7 +2,7 @@
 
 A daily writing tutor that makes you write. One button on the Today screen, a ~45-minute session (warm-up, short lesson, study, draft, feedback, mandatory revision, one-line reflection), and an AI mentor that judges your sentences and never writes your work.
 
-Everything lives in your browser (IndexedDB). It works offline, installs as a PWA, and calls the Anthropic API directly with your own key, only for feedback and generated lessons.
+Everything lives in your browser (IndexedDB). It works offline, installs as a PWA, and calls the Anthropic API only for feedback and generated lessons, with your own key or through your own sync Worker. To carry your work between a computer and a phone, deploy the small Worker in `worker/` (see *Sync between devices*).
 
 ## Setup
 
@@ -15,13 +15,31 @@ npm run build      # type-check + production build into dist/
 npm run preview    # serve dist/ (service worker active)
 ```
 
-Node 20+ (built with Node 25).
+Node 20+ (built with Node 25). The Worker and sync tests (`worker.test.ts`, `proxy.test.ts`, `sync-engine.test.ts`) run the real Worker against SQLite through `node:sqlite`, which needs Node 22.13+; on older Node they skip themselves.
 
 ### API key
 
 Settings → *Anthropic API key*. Use a **dedicated key with a spending limit**. The key is stored in this browser's localStorage only, sent only to `api.anthropic.com`, and never included in backups. Without a key, the 37 hand-written lessons, writing, the self-check feedback path, the Studio and the Archive all work; the app tells you where a key would add mentor feedback.
 
 Default models: feedback and chat on `claude-sonnet-5-5`, lesson generation on `claude-haiku-5-5`. Both are selectable in Settings (Haiku 5.5 / Sonnet 5.5 / Opus 5.5).
+
+## Sync between devices
+
+One Cloudflare Worker with one D1 database holds your data and, optionally, your Anthropic key. There is no account system: a single long random token is the login. The free tiers cover one person.
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler d1 create marginalia          # copy the database_id into worker/wrangler.toml
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"   # your token
+npx wrangler secret put SYNC_TOKEN         # paste the token
+npx wrangler secret put ANTHROPIC_API_KEY  # optional: devices then need no key of their own
+npx wrangler deploy
+```
+
+Then, on the device that already holds your writing, open Settings → *Sync between devices*, enter the Worker URL (printed by `wrangler deploy`) and the token, and press *Link*. Use *Copy link for another device* and open that link on your phone: it links the phone, scrubs the token from the address bar, and pulls everything down. On an iPhone, open the link from the installed Home Screen app, because Safari and the Home Screen app keep separate storage. A fresh device can also link from the onboarding screen.
+
+Use a dedicated Anthropic key with a spending limit for the Worker. Whoever holds the sync token can spend that key, so treat the link like a password.
 
 ## Deploy to GitHub Pages
 
@@ -87,6 +105,8 @@ src/
   curriculum/   syllabus.ts (122 entries), foundations-a/b.ts + level1-*.ts (37 written lessons), types.ts
   masters/      masters.ts (20), epigraphs.ts
   data/         db.ts (Dexie schema + seed), drafts.ts (autosave, word log, versions), backup.ts (JSON + Markdown ZIP), types.ts
+  sync/         protocol.ts (wire types), stamp.ts (updatedAt hooks, deleteRecord), merge.ts (pure decide), engine.ts (pull, merge, push), storage.ts, runtime.ts (triggers, link/unlink)
+worker/         index.ts (D1 sync store + Anthropic proxy), wrangler.toml
   lib/          streak.ts, scheduler.ts, words.ts, dates.ts, settings.ts, ics.ts, router.ts, Field.tsx
   features/     today, session, editor, lessons, library, studio, archive, settings, onboarding
   styles/       global.css
@@ -117,11 +137,21 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 19. An unfinished session can be set aside from Today; its drafts stay in the Archive, and opening it from Sessions makes it the session Today offers to resume again. Word ranges from AI-written lessons are kept achievable (minimum 50–800 words, maximum at least 100 above it).
 20. New versions install in the background but wait until you choose to reload: a quiet banner says when one is ready (an installed app checks hourly). An open page never has its files swapped out from under it; if a lazy load ever fails because the page is older than the server's files, the app says so and offers a reload instead of showing the browser's error.
 
+21. **Sync is per-record last-write-wins.** Every record carries `updatedAt`, set by Dexie hooks on each write. Seed rows are stamped 0, so a fresh device never overwrites real data. Each device remembers the version it last pushed or pulled (`syncBase`), so a change on both sides is detected as a conflict instead of silently overwritten.
+22. **Drafts never lose text in a conflict.** When two devices edited the same draft, the later edit wins and the other text is kept as a new scratch draft titled "Recovered: …" (the footer links to them). Other tables (projects, reading log, sessions, lessons) are plain last-write-wins: the same project edited on two devices between syncs keeps one edit.
+23. Deletes sync as tombstones, and only through `deleteRecord`. Editing something another device deleted brings it back as a Recovered copy.
+24. The open editor adopts a newer text from another device when you have not typed since the last save ("Updated from another device."). If you have typed, your text wins and the other device's text is saved to that draft's History first.
+25. Word-log rows are per device (`date|project|device`) and every reader sums them, so two devices never overwrite each other's counts. Version history (`versions`) stays on the device that made it. Theme, text size and cost totals are per device; name, models, goals and the like sync.
+26. Sync runs on open, after local writes (throttled to once per 8 seconds), when the tab becomes visible or the network returns, and every 60 seconds while visible. Restoring a backup while linked is a merge: restored rows are stamped now and win over older remote copies.
+27. Link the device that holds your writing first. A second device that already has real data of its own merges per record, so nothing is dropped, but the first link is cleanest from the device you have been using.
+
 ## Known limits
 
 - **Live API calls were not exercised during the build** (no key was available). Request shapes follow the installed SDK's types and the current docs; the parsing, repair and fallback logic is unit-tested with a mocked model. The no-key and offline paths were checked in a browser. Check one feedback round on first use.
 - Model passages were transcribed from well-known public-domain texts; spot-check them against Project Gutenberg if exact wording matters to you.
-- Single-device: no sync. Back up from the Archive; restoring replaces everything.
+- **Sync was verified against a real Worker handler on SQLite and in two browser profiles, not against a deployed Cloudflare Worker, and not on a real iPhone.** `wrangler deploy --dry-run` bundles the Worker. First run: link two devices and edit the same draft on both.
+- Sync is eventual, not live: a change reaches the other device within about a minute while it is open and visible, or on its next open. Offline edits sync when the connection returns.
+- Backups still work independently of sync; without a link, restoring replaces everything.
 - Structured feedback shows a "Reading your draft…" state rather than streaming tokens (partial JSON isn't readable). Chat streams.
 - Archive search is an in-memory substring match (fine for thousands of drafts).
 - Daily reminders are an `.ics` calendar file only, by design (no push server).

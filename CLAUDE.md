@@ -14,12 +14,18 @@ Daily writing tutor PWA. Vite + React 19 + TypeScript (strict, `noUncheckedIndex
 - `src/ai/prompts.ts` holds the persona and task prompts. The Tutor never writes the student's prose.
 - `src/data/db.ts`: Dexie schema v1 + first-run seed (novel project, reading log). Bump the version and add an upgrade if the schema changes.
 - `src/data/drafts.ts`: `saveDraftText` is the single write path for writing. It logs positive word deltas to `wordLog` (streak/stats source) and snapshots versions (max 20).
+- `src/sync/` (device sync) and `worker/` (Cloudflare Worker: D1 store + Anthropic proxy). Records carry `updatedAt`, stamped by Dexie hooks in `stamp.ts`. `merge.ts` (`decide`) is pure; `engine.ts` does pull → merge → push over an injected transport; `runtime.ts` owns triggers and link/unlink. `client.ts` falls back to the linked Worker's `/anthropic` proxy when there is no local key.
 - `src/lib/scheduler.ts` (rotation) and `src/lib/streak.ts` are pure and unit-tested; keep them free of React and Dexie.
 - `src/features/session/Session.tsx`: the step machine (warmup → lesson → study → draft → feedback → revise → reflect → done). Session drafts are created once via `ensureDraft`; read their ids from the live session row. A finished session renders `SessionRecord` (the history view); it must never trigger lesson generation.
 - `src/data/sessionMarkdown.ts`: pure session → Markdown (feedback written out), used by the ZIP export.
 - Curriculum: `src/curriculum/syllabus.ts` (rows per track), 37 written lessons in `foundations-*.ts` and `level1-*.ts` (a test requires every level-1 entry to have one). Some model passages are labelled original demonstrations where no public-domain text fit.
 
 ## Conventions
+
+- Synced tables: drafts, sessions, lessons, projects, readingLog, wordLog. Delete from them only through `deleteRecord` (`src/sync/stamp.ts`), which writes a tombstone; a bare `.delete()` never reaches the other device. Seeds carry `updatedAt: 0`. `wordLog` ids are per device (`date|projectId|deviceId`); read by summing rows, never by looking one up. `versions` is device-local.
+- New synced setting keys go in `SYNCED_KEYS` in `src/lib/settings.ts`; `updateSettings` stamps `syncAt` for them. Anything that must not leave the device (key, theme, usage) stays out.
+- A schema change needs a new Dexie version with `updatedAt` stamped in its upgrade; a new synced table also goes in `SYNC_TABLES` (`src/sync/protocol.ts`).
+- The Editor must not blindly save over text another device changed: it tracks `base`/`own` and passes `baseText` to `saveDraftText`.
 
 - Hash routes (`#/archive/:id`), see `src/lib/router.ts`.
 - Inputs bound to Dexie rows use `src/lib/Field.tsx` (local state, so live queries don't move the cursor).

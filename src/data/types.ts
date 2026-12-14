@@ -50,6 +50,7 @@ export interface CachedLesson {
   content: LessonContent;
   generatedAt: number;
   model: string;
+  updatedAt?: number;
 }
 
 export type SessionStep = 'warmup' | 'lesson' | 'study' | 'draft' | 'feedback' | 'revise' | 'reflect' | 'done';
@@ -93,6 +94,7 @@ export interface Session {
   completedAt?: number;
   /** Unfinished and set aside from Today; opening it again picks it back up. */
   setAsideAt?: number;
+  updatedAt?: number;
 }
 
 export interface Character {
@@ -126,6 +128,8 @@ export interface Project {
   dailyGoal: number;
   workshop: ChatMsg[];
   createdAt: number;
+  /** Stamped by the write hooks; 0 on a never-edited seed. */
+  updatedAt?: number;
 }
 
 export interface ReadingEntry {
@@ -136,14 +140,34 @@ export interface ReadingEntry {
   notes: string;
   noticed: string;
   finishedAt?: number;
+  updatedAt?: number;
 }
 
 export interface WordLogEntry {
-  /** `${date}|${projectId}` — projectId is '' for non-project writing. */
+  /**
+   * `${date}|${projectId}|${deviceId}`: projectId is '' for non-project writing. One row per
+   * device, so two devices never overwrite each other's count; readers sum rows. Rows from
+   * before sync have no device part.
+   */
   id: string;
   date: string;
   projectId: string;
   words: number;
+  updatedAt?: number;
+}
+
+/** A deletion to propagate: `key` is `${table}|${id}`. */
+export interface Tombstone {
+  key: string;
+  table: string;
+  id: string;
+  updatedAt: number;
+}
+
+/** The record version this device last synced, to tell its own pushes from other devices' edits. */
+export interface SyncBase {
+  key: string;
+  updatedAt: number;
 }
 
 export type { Feedback, Round2, PremiseCard, ImitationJudgment, EditorNotes };

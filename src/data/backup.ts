@@ -6,6 +6,8 @@ import { getSettings, updateSettings, type Settings } from '../lib/settings';
 import { WRITTEN_LESSONS, syllabusById, trackName } from '../curriculum';
 import { sessionToMarkdown } from './sessionMarkdown';
 import { localDate } from '../lib/dates';
+import { SYNC_TABLES } from '../sync/protocol';
+import { getSyncLink, resetSyncState } from '../sync/storage';
 
 export interface Backup {
   app: 'marginalia';
@@ -29,18 +31,34 @@ export async function exportBackup(): Promise<Backup> {
   return { app: 'marginalia', version: 1, exportedAt: new Date().toISOString(), settings: getSettings(), tables };
 }
 
-/** Replaces all local data with the backup. Throws a readable Error on a bad file. */
+/**
+ * Replaces all local data with the backup. Throws a readable Error on a bad file.
+ * On a device linked for sync, restored records are stamped now so they win, and the sync
+ * bookkeeping is reset so the next sync reconciles from scratch: pages written after the
+ * backup come back from the server rather than being lost.
+ */
 export async function importBackup(input: unknown): Promise<void> {
   const parsed = BackupSchema.safeParse(input);
   if (!parsed.success) throw new Error('This file is not a Marginalia backup (or it is damaged).');
   const { tables, settings } = parsed.data;
-  await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
+  const linked = getSyncLink() !== null;
+  const now = Date.now();
+  const synced = new Set<string>(SYNC_TABLES);
+  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.tombstones, db.syncBase], async () => {
     for (const t of TABLES) {
       await db.table(t).clear();
-      await db.table(t).bulkPut(tables[t]);
+      await db.table(t).bulkPut(linked && synced.has(t) ? tables[t].map((r) => ({ ...r, updatedAt: now })) : tables[t]);
+    }
+    if (linked) {
+      await db.tombstones.clear();
+      await db.syncBase.clear();
     }
   });
   updateSettings(settings as Partial<Settings>);
+  if (linked) {
+    updateSettings({ syncAt: now });
+    resetSyncState();
+  }
 }
 
 const slug = (s: string) =>

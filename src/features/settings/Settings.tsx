@@ -7,6 +7,7 @@ import { DEFAULT_ROTATION, type Slot } from '../../lib/scheduler';
 import { TRACKS } from '../../curriculum';
 import { reminderIcs } from '../../lib/ics';
 import { downloadBlob } from '../../data/backup';
+import { SyncSettings } from './SyncSettings';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SLOTS: { id: Slot; label: string }[] = [
@@ -43,6 +44,8 @@ export function Settings() {
         </div>
         <p className="small muted">Open the file to add a repeating daily event to your calendar. No notifications server is involved.</p>
       </div>
+
+      <SyncSettings />
 
       <h2>The mentor</h2>
       <fieldset className="field" style={{ border: 'none', padding: 0 }}>

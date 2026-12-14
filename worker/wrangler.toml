@@ -1,0 +1,10 @@
+# Marginalia sync + mentor proxy. Setup: README, "Sync between devices".
+name = "marginalia-sync"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "marginalia"
+# Paste the id printed by: npx wrangler d1 create marginalia
+database_id = "REPLACE_WITH_YOUR_D1_ID"

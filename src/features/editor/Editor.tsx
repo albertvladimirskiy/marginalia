@@ -62,12 +62,18 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
   const [running, setRunning] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<string | null>(null);
+  /** The text this editor last loaded or saved; a stored text that differs came from elsewhere. */
+  const base = useRef<string | null>(null);
+  /** Recent texts this editor wrote, so its own saves are never mistaken for another device's edit. */
+  const own = useRef(new Set<string>());
+  const [remoteNote, setRemoteNote] = useState<string | null>(null);
   const dirty = useRef(false);
   const lastInput = useRef(Date.now());
   /** Set by typing so the layout effect knows to run the focus-mode typewriter scroll. */
   const typed = useRef(false);
 
   const versions = useLiveQuery(() => db.versions.where('draftId').equals(draftId).reverse().sortBy('savedAt'), [draftId]);
+  const stored = useLiveQuery(async () => (await db.drafts.get(draftId))?.text, [draftId]);
 
   // Load once per draft.
   useEffect(() => {
@@ -76,6 +82,7 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
       if (!alive) return;
       setText(d?.text ?? '');
       latest.current = d?.text ?? '';
+      base.current = d?.text ?? '';
     });
     return () => {
       alive = false;
@@ -86,10 +93,35 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
     (force = false) => {
       if (latest.current === null || (!dirty.current && !force)) return;
       dirty.current = false;
-      saveDraftText(draftId, latest.current, { forceSnapshot: force }).catch(() => undefined);
+      const text = latest.current;
+      const baseText = base.current ?? undefined;
+      base.current = text;
+      own.current.add(text);
+      if (own.current.size > 8) own.current.delete(own.current.values().next().value!);
+      saveDraftText(draftId, text, { forceSnapshot: force, baseText }).catch(() => undefined);
     },
     [draftId],
   );
+
+  // Another device's edit arrives through sync while this page is open. With nothing unsaved here,
+  // show it; otherwise keep typing (the next save puts their text in History first).
+  useEffect(() => {
+    if (stored === undefined || latest.current === null || base.current === null) return;
+    if (stored === latest.current || stored === base.current || own.current.has(stored)) return;
+    if (dirty.current) {
+      setRemoteNote('This draft changed on another device while you were writing. Your version replaces it here; theirs is saved in History.');
+      return;
+    }
+    setText(stored);
+    latest.current = stored;
+    base.current = stored;
+    setRemoteNote('Updated from another device.');
+  }, [stored]);
+  useEffect(() => {
+    if (!remoteNote) return;
+    const t = setTimeout(() => setRemoteNote(null), 12_000);
+    return () => clearTimeout(t);
+  }, [remoteNote]);
 
   // Debounced autosave.
   useEffect(() => {
@@ -189,6 +221,8 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
     if (restored !== undefined) {
       setText(restored);
       latest.current = restored;
+      base.current = restored;
+      own.current.add(restored);
       dirty.current = false;
     }
   }
@@ -218,6 +252,7 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
       </div>
 
       {remaining === 0 && <p className="nudge">Time. Finish your sentence; nothing is lost.</p>}
+      {remoteNote && <p className="nudge" role="status">{remoteNote}</p>}
 
       {showVersions && (
         <div className="card small" style={{ margin: '12px 0' }}>

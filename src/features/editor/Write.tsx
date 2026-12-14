@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../data/db';
+import { deleteRecord } from '../../sync/stamp';
 import { Editor } from './Editor';
 import { navigate } from '../../lib/router';
 import { syllabusById, trackName } from '../../curriculum';
@@ -25,10 +26,8 @@ export function Write({ id }: { id: string }) {
 
   async function remove() {
     if (!window.confirm(`Delete "${draft!.title}" and its version history? This cannot be undone unless you have a backup.`)) return;
-    await db.transaction('rw', db.drafts, db.versions, async () => {
-      await db.versions.where('draftId').equals(id).delete();
-      await db.drafts.delete(id);
-    });
+    await db.versions.where('draftId').equals(id).delete();
+    await deleteRecord(db, 'drafts', id);
     navigate('/archive');
   }
 

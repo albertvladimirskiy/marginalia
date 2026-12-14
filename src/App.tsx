@@ -12,6 +12,8 @@ import { Archive } from './features/archive/Archive';
 import { Settings } from './features/settings/Settings';
 import { UpdateBanner } from './features/UpdateBanner';
 import { Onboarding } from './features/onboarding/Onboarding';
+import { LinkDevice } from './features/sync/LinkDevice';
+import { SyncBadge } from './features/sync/SyncBadge';
 
 const NAV = [
   ['/', 'Today'],
@@ -38,6 +40,8 @@ export function App() {
     root.style.setProperty('--editor-size', `${settings.fontSize}px`);
   }, [settings.theme, settings.fontSize]);
 
+  // A link from another device works before onboarding: it brings the pages and settings over.
+  if (parts[0] === 'link') return <><UpdateBanner /><LinkDevice /></>;
   if (!settings.onboarded) return <><UpdateBanner /><Onboarding /></>;
 
   const section = parts[0] ?? '';
@@ -66,7 +70,7 @@ export function App() {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>{page}</main>
-      <footer className="footer">{(total ?? 0).toLocaleString()} words written</footer>
+      <footer className="footer">{(total ?? 0).toLocaleString()} words written<SyncBadge /></footer>
     </div>
   );
 }
