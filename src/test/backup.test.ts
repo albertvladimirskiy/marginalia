@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { db } from '../data/db';
 import { createDraft, saveDraftText, restoreVersion, MAX_VERSIONS, totalWordsWritten } from '../data/drafts';
-import { exportBackup, importBackup, exportMarkdownZip, draftToMarkdown } from '../data/backup';
+import { exportBackup, importBackup, exportMarkdownZip, draftToMarkdown, validateBackup } from '../data/backup';
 import { sessionToMarkdown } from '../data/sessionMarkdown';
 
 beforeEach(async () => {
@@ -78,6 +78,25 @@ describe('export / import round trip', () => {
   it('rejects files that are not backups', async () => {
     await expect(importBackup({ hello: 'world' })).rejects.toThrow('not a Marginalia backup');
   });
+
+  it('refuses a damaged row, names it, and changes nothing', async () => {
+    await createDraft('freewrite', 'Keep me', { text: 'still here' });
+    const bad = JSON.parse(JSON.stringify(await exportBackup()));
+    bad.tables.drafts.push({ id: 'x', kind: 'draft1', title: 'No text', words: 1, createdAt: 1, updatedAt: 1 });
+    const row = bad.tables.drafts.length;
+    expect(() => validateBackup(bad)).toThrow(`drafts row ${row}, field “text”`);
+    await expect(importBackup(bad)).rejects.toThrow('Nothing was changed');
+    expect((await db.drafts.toArray()).some((d) => d.title === 'Keep me')).toBe(true);
+    expect(await db.drafts.get('x')).toBeUndefined();
+  });
+
+  it('accepts extra fields and older rows, and a draft of today’s shape', async () => {
+    const ok = JSON.parse(JSON.stringify(await exportBackup()));
+    ok.tables.drafts.push({ id: 'y', kind: 'freewrite', title: 't', text: 'x', words: 1, createdAt: 1, updatedAt: 1, somethingNew: [1, 2] });
+    ok.tables.sessions.push({ id: 'old', date: '2026-01-01', step: 'done', startedAt: 1, study: [] }); // no usage, no feedback: a very old row
+    await expect(importBackup(ok)).resolves.toBeUndefined();
+    expect((await db.drafts.get('y'))?.title).toBe('t');
+  });
 });
 
 describe('markdown export', () => {
@@ -109,7 +128,9 @@ describe('session markdown export', () => {
       { criterion: 'Rhythm', score: 3, justification: 'Even.' },
       { criterion: 'Clarity', score: 4, justification: 'Clear.' },
     ],
+    dimensions: [{ dimension: 'concreteness' as const, score: 4, note: 'Strong objects.' }],
     weakness_tags: ['over-explaining' as const],
+    follow_through: 'The focus held: no filter words.',
     next_step: 'Cut harder.',
   };
 
@@ -138,6 +159,9 @@ describe('session markdown export', () => {
     expect(md).toContain('## Feedback');
     expect(md).toContain('> which he learned from a television chef');
     expect(md).toContain('- Concreteness: 4/5 — Strong objects.');
+    expect(md).toContain('### Core dimensions');
+    expect(md).toContain('- Concreteness: 4/5 — Strong objects.');
+    expect(md).toContain('**Follow-through:** The focus held: no filter words.');
     expect(md).toContain('**Weakness tags:** Over-explaining');
     expect(md).toContain('## Draft 2\n\nMy father keeps a folder. Forty-one.');
     expect(md).toContain('*Revision: 0 words cut, 1 added, 5 kept.*');

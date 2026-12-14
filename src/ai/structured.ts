@@ -23,21 +23,27 @@ export function parseStructured<T>(schema: z.ZodType<T>, text: string): { ok: tr
  * Ask once; if the output fails validation, ask the model to repair it once;
  * if that fails too, return the raw text so the student still sees the feedback.
  * Errors from the first call propagate (the caller shows them); repair errors fall back to raw.
+ *
+ * `check` is a content rule the schema cannot express (quotes that must be verbatim). When valid
+ * output fails it, the same single repair is used; if the repair is no better, the first output is
+ * kept, so a content problem never costs the student their feedback.
  */
 export async function getStructured<T>(args: {
   schema: z.ZodType<T>;
   call: () => Promise<string>;
   repair: (raw: string, error: string) => Promise<string>;
+  check?: (data: T) => string | null;
 }): Promise<Structured<T>> {
   const raw = await args.call();
   const first = parseStructured(args.schema, raw);
-  if (first.ok) return first;
+  const problem = first.ok ? (args.check?.(first.data) ?? null) : first.error;
+  if (first.ok && !problem) return first;
   try {
-    const fixed = await args.repair(raw, first.error);
+    const fixed = await args.repair(raw, problem!);
     const second = parseStructured(args.schema, fixed);
-    if (second.ok) return second;
+    if (second.ok && (!first.ok || !args.check?.(second.data))) return second;
   } catch {
-    // fall through to raw
+    // fall through
   }
-  return { ok: false, raw };
+  return first.ok ? first : { ok: false, raw };
 }

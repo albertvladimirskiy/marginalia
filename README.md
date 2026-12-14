@@ -101,13 +101,15 @@ No router, UI kit, or state library: hash routing is 20 lines (`src/lib/router.t
 
 ```
 src/
-  ai/           client.ts (the only API gateway), prompts.ts, schemas.ts (zod), structured.ts (validate → repair once → raw), tutor.ts, context.ts
+  ai/           client.ts (the only API gateway), prompts.ts, schemas.ts (zod), structured.ts (validate → repair once → raw), tutor.ts, context.ts,
+                dimensions.ts (the eight fixed score dimensions and anchors), quotes.ts (verbatim-quote verification), focus.ts (standing focus)
   curriculum/   syllabus.ts (122 entries), foundations-a/b.ts + level1-*.ts (37 written lessons), types.ts
   masters/      masters.ts (20), epigraphs.ts
   data/         db.ts (Dexie schema + seed), drafts.ts (autosave, word log, versions), backup.ts (JSON + Markdown ZIP), types.ts
   sync/         protocol.ts (wire types), stamp.ts (updatedAt hooks, deleteRecord), merge.ts (pure decide), engine.ts (pull, merge, push), storage.ts, runtime.ts (triggers, link/unlink)
 worker/         index.ts (D1 sync store + Anthropic proxy), wrangler.toml
-  lib/          streak.ts, scheduler.ts, words.ts, dates.ts, settings.ts, ics.ts, router.ts, Field.tsx
+  lib/          streak.ts, scheduler.ts, words.ts, dates.ts, settings.ts, ics.ts, router.ts, Field.tsx,
+                metrics.ts (deterministic measurements), constraints.ts (live constraint checks), trend.ts
   features/     today, session, editor, lessons, library, studio, archive, settings, onboarding
   styles/       global.css
 ```
@@ -123,7 +125,7 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 5. A day counts for the streak at **100 words added** that day (across any writing). Deleting never subtracts. Weeks run Monday–Sunday; one missed day per week is a rest; a second breaks the streak; today never breaks it.
 6. "Words written" counts positive deltas on save. Draft 2's prefilled copy of Draft 1 does not count; only what you add does.
 7. The rolling summary of the last 10 sessions is computed (lesson, average score, tags, revision outcome, reflection), not generated: zero cost, offline.
-8. Weakness Profile = tag counts over the last 20 feedback rounds. A tag is "recurring" at 3+. Written lessons get a micro-constraint from a fixed map; generated lessons get one written by the Tutor.
+8. Weakness Profile = tag counts over the last 20 feedback rounds. The **standing focus** is one weakness you work on across sessions: chosen in Settings, or suggested when a tag appears in at least 2 of the last 8 rounds (newer rounds weigh more). Written lessons get that weakness's micro-constraint from a fixed map; generated lessons are asked to write one in a checkable form. A chosen focus looks cleared when three rounds since it was set are behind it and none of the last three name it.
 9. Without a key, the Feedback step becomes a self-check (rubric self-scores plus your own priority #1) so revision stays mandatory and meaningful.
 10. Sunday review picks the oldest untouched Draft 1/Draft 2/freewrite that is 3+ days old, 50+ words, and not reviewed before. If none exist, a lesson runs instead.
 11. Friday (Long Project) opens the Studio's Daily 500 instead of a lesson. Saturday long-form cycles fiction → essay → novel → screenwriting → philosophy → compression, at 800–1,500 words.
@@ -144,10 +146,18 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 25. Word-log rows are per device (`date|project|device`) and every reader sums them, so two devices never overwrite each other's counts. Version history (`versions`) stays on the device that made it. Theme, text size and cost totals are per device; name, models, goals and the like sync.
 26. Sync runs on open, after local writes (throttled to once per 8 seconds), when the tab becomes visible or the network returns, and every 60 seconds while visible. Restoring a backup while linked is a merge: restored rows are stamped now and win over older remote copies.
 27. Link the device that holds your writing first. A second device that already has real data of its own merges per record, so nothing is dropped, but the first link is cleanest from the device you have been using.
+28. **Counting is code, judging is the mentor.** `lib/metrics.ts` measures sentence length and variation, filter words, forms of "to be", hedges, intensifiers, -ly words, possible passives, repeated openers and words, and the share of text in quotation marks. The feedback and revision prompts receive these as `<measured_facts>` and `<measured_change>` and are told never to recount or contradict them. -ly words and passives are heuristics and are labelled approximate. Sentences split after . ! ? … when a capital, digit or opening quote follows (so `"Are you coming?" he asked.` is one sentence and `Mr. Smith` is not split).
+29. **Live constraint strip.** While you draft or revise, the lesson's mechanically checkable constraints are checked against your text as you type: "No sentence longer than N words", "No paragraph longer than N sentences", "Banned: …" / "No filter verbs: …", "At most N uses of …" (including "to be"), "At least N sentences under/over M words", and "At least N% dialogue" (quoted text only; blind to screenplay format). Other constraints stay written instructions, unchecked. Generated lessons are asked to phrase constraints in those forms. About a sixth of the written lessons currently have at least one checkable constraint; a recurring-weakness micro-constraint adds more.
+30. **Quotes are verified in code.** Every quote the mentor gives (strongest moment, each priority's evidence, the revision-check evidence) is searched for in your text. Near-misses (curly versus straight quotes, case, whitespace, dashes, an ellipsis joining separated pieces) are snapped to your exact words. If a quote is not in your text, the model is asked once to replace it; if it still is not, the feedback is kept and that quote is marked "Not found word for word in your text".
+31. **Eight fixed dimensions** (clarity, concreteness, economy, precision, rhythm, structure, voice, depth) are scored 1–5 on every mentor round against written anchors at 1, 3 and 5, alongside the lesson's own rubric. The prompt no longer shows earlier scores or asks the model to stay consistent with them, because that anchored scores to the model's own past numbers. The Archive's Progress tab shows each dimension's trend (the first and last few rounds averaged) and the measured numbers over time; rounds scored before this existed have no dimensions and are left out.
+32. **The mentor reads the whole session**, not only Draft 1: your warm-up freewrite (as unedited voice), your study answers, your standing focus (with its measured trend where one exists), and what you said you would try in your last reflection. A `follow_through` note says whether the draft shows it. The student blurb is no longer hardcoded: Settings → "About you as a writer", synced between devices.
+33. During revision, each priority is pinned to the passage it quotes: a margin note says whether that passage is still in Draft 2 and "Find it" selects it in the editor; once it is gone, the note says it was changed or cut.
 
 ## Known limits
 
-- **Live API calls were not exercised during the build** (no key was available). Request shapes follow the installed SDK's types and the current docs; the parsing, repair and fallback logic is unit-tested with a mocked model. The no-key and offline paths were checked in a browser. Check one feedback round on first use.
+- **Live API calls were not exercised during the build** (no key was available). Request shapes follow the installed SDK's types and the current docs; the parsing, repair and fallback logic is unit-tested with a mocked model, and the prompts the mentor receives are asserted in tests. The no-key and offline paths were checked in a browser. Check one feedback round on first use. In particular, how the real model scores the eight dimensions against their anchors, and how often it needs the one quote repair, are untested; a small eval set (a few drafts with planted flaws) is the next thing to build once a key is available.
+- Feedback now carries more: about 600 more input tokens for the dimension anchors, the measured facts and the session context, and eight more scored fields in the output. Expect roughly 10–20% more per round than before; the cost card in Settings shows the real figure.
+- Imitation Gym and Editor-mode quotes are not verified yet; only first-round feedback and the revision check are.
 - Model passages were transcribed from well-known public-domain texts; spot-check them against Project Gutenberg if exact wording matters to you.
 - **Sync was verified against a real Worker handler on SQLite and in two browser profiles, not against a deployed Cloudflare Worker, and not on a real iPhone.** `wrangler deploy --dry-run` bundles the Worker. First run: link two devices and edit the same draft on both.
 - Sync is eventual, not live: a change reaches the other device within about a minute while it is open and visible, or on its next open. Offline edits sync when the connection returns.
@@ -156,6 +166,6 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 - Archive search is an in-memory substring match (fine for thousands of drafts).
 - Daily reminders are an `.ics` calendar file only, by design (no push server).
 - Browsers may decline `navigator.storage.persist()`; the Archive shows the status.
-- Main bundle is ~305 kB gzipped (React, Dexie, zod, Markdown, and the text of 37 written lessons); the SDK (~80 kB) loads on first mentor call.
+- Main bundle is ~329 kB gzipped (React, Dexie, zod, Markdown, and the text of 37 written lessons); the SDK (~80 kB) loads on first mentor call.
 - `npm audit` reports moderate/low advisories in build-time tooling only (typescript-eslint, workbox-build); `npm audit --omit=dev` is clean.
 - Not built (stretch): Cloudflare Worker proxy, spaced repetition of techniques, weekly review report.

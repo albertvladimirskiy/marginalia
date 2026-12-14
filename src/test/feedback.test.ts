@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FeedbackSchema, Round2Schema } from '../ai/schemas';
+import { DIMENSIONS } from '../ai/dimensions';
 import { getStructured, parseStructured } from '../ai/structured';
 
 const valid = {
@@ -21,7 +22,9 @@ const valid = {
     { criterion: 'Rhythm', score: 3, justification: 'Some variation.' },
     { criterion: 'Economy', score: 3, justification: 'Some padding.' },
   ],
+  dimensions: DIMENSIONS.map((dimension) => ({ dimension, score: 3, note: 'Competent.' })),
   weakness_tags: ['abstraction', 'telling-not-showing'],
+  follow_through: null as string | null,
   next_step: 'Revise the last paragraph around one object.',
 };
 
@@ -35,6 +38,14 @@ describe('feedback schema', () => {
     expect(FeedbackSchema.safeParse({ ...valid, priorities: [p, p, p, p] }).success).toBe(false);
     expect(FeedbackSchema.safeParse({ ...valid, scores: valid.scores.map((s) => ({ ...s, score: 6 })) }).success).toBe(false);
     expect(FeedbackSchema.safeParse({ ...valid, weakness_tags: ['laziness'] }).success).toBe(false);
+  });
+
+  it('requires every fixed dimension exactly once', () => {
+    expect(FeedbackSchema.safeParse({ ...valid, dimensions: valid.dimensions.slice(1) }).success).toBe(false);
+    expect(FeedbackSchema.safeParse({ ...valid, dimensions: [...valid.dimensions, valid.dimensions[0]] }).success).toBe(false);
+    expect(FeedbackSchema.safeParse({ ...valid, dimensions: valid.dimensions.map((d, i) => (i === 0 ? { ...d, dimension: 'charm' } : d)) }).success).toBe(false);
+    expect(FeedbackSchema.safeParse({ ...valid, follow_through: 'The focus held.' }).success).toBe(true);
+    expect(FeedbackSchema.safeParse({ ...valid, follow_through: undefined }).success).toBe(false);
   });
 
   it('requires 4-6 scores', () => {
@@ -103,6 +114,31 @@ describe('getStructured (validate, repair once, fall back to raw)', () => {
   it('falls back to raw text when the repair call throws', async () => {
     const r = await getStructured({ schema: FeedbackSchema, call: async () => '{}', repair: async () => { throw new Error('network'); } });
     expect(r).toEqual({ ok: false, raw: '{}' });
+  });
+
+  it('runs the content check, and uses the one repair when it fails', async () => {
+    const check = vi.fn((d: typeof valid) => (d.next_step.startsWith('FIXED') ? null : 'quotes are not verbatim'));
+    const repair = vi.fn(async (_raw: string, error: string) => {
+      expect(error).toBe('quotes are not verbatim');
+      return JSON.stringify({ ...valid, next_step: 'FIXED' });
+    });
+    const r = await getStructured({ schema: FeedbackSchema, call: async () => JSON.stringify(valid), repair, check });
+    expect(repair).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ ok: true, data: { next_step: 'FIXED' } });
+  });
+
+  it('keeps the first output when the repair does not pass the check either, or throws', async () => {
+    const check = () => 'still not verbatim';
+    const keepsFirst = await getStructured({ schema: FeedbackSchema, call: async () => JSON.stringify(valid), repair: async () => JSON.stringify({ ...valid, next_step: 'second' }), check });
+    expect(keepsFirst).toMatchObject({ ok: true, data: { next_step: valid.next_step } });
+    const onThrow = await getStructured({ schema: FeedbackSchema, call: async () => JSON.stringify(valid), repair: async () => { throw new Error('network'); }, check });
+    expect(onThrow).toMatchObject({ ok: true, data: { next_step: valid.next_step } });
+  });
+
+  it('does not repair when the check passes', async () => {
+    const repair = vi.fn();
+    await getStructured({ schema: FeedbackSchema, call: async () => JSON.stringify(valid), repair, check: () => null });
+    expect(repair).not.toHaveBeenCalled();
   });
 
   it('propagates errors from the first call', async () => {

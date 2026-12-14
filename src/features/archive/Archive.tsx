@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../data/db';
-import { downloadJsonBackup, downloadMarkdownZip, importBackup } from '../../data/backup';
+import { downloadJsonBackup, downloadMarkdownZip, importBackup, validateBackup } from '../../data/backup';
 import { syllabusById, trackName } from '../../curriculum';
 import { addDays, localDate, weekStart } from '../../lib/dates';
 import { computeStreak } from '../../lib/streak';
@@ -9,6 +9,7 @@ import { useSettings } from '../../lib/settings';
 import { navigate, useRoute } from '../../lib/router';
 import type { Draft, Session } from '../../data/types';
 import { Write, kindLabel } from '../editor/Write';
+import { Progress } from './Progress';
 
 const MILESTONE = 100_000;
 
@@ -19,7 +20,8 @@ export function Archive({ id }: { id?: string }) {
 
 function ArchiveIndex() {
   const { query } = useRoute();
-  const tab = query.get('tab') === 'sessions' ? 'sessions' : 'pages';
+  const t = query.get('tab');
+  const tab = t === 'sessions' || t === 'progress' ? t : 'pages';
   const [q, setQ] = useState('');
   const data = useLiveQuery(async () => ({
     drafts: await db.drafts.orderBy('createdAt').reverse().toArray(),
@@ -40,10 +42,15 @@ function ArchiveIndex() {
       <div className="tabs" role="tablist" style={{ marginTop: 28 }}>
         <button role="tab" aria-selected={tab === 'pages'} onClick={() => navigate('/archive')}>Every page</button>
         <button role="tab" aria-selected={tab === 'sessions'} onClick={() => navigate('/archive?tab=sessions')}>Sessions and feedback</button>
+        <button role="tab" aria-selected={tab === 'progress'} onClick={() => navigate('/archive?tab=progress')}>Progress</button>
       </div>
-      <label htmlFor="search" className="sr-only">Search</label>
-      <input id="search" type="search" placeholder={tab === 'pages' ? 'Search everything you have written' : 'Search sessions, feedback and reflections'} value={q} onChange={(e) => setQ(e.target.value)} />
-      {tab === 'sessions' ? <SessionList sessions={data.sessions} drafts={data.drafts} needle={needle} /> : (
+      {tab !== 'progress' && (
+        <>
+          <label htmlFor="search" className="sr-only">Search</label>
+          <input id="search" type="search" placeholder={tab === 'pages' ? 'Search everything you have written' : 'Search sessions, feedback and reflections'} value={q} onChange={(e) => setQ(e.target.value)} />
+        </>
+      )}
+      {tab === 'progress' ? <Progress /> : tab === 'sessions' ? <SessionList sessions={data.sessions} drafts={data.drafts} needle={needle} /> : (
       <>
       <p className="small muted">{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</p>
       <ul className="list">
@@ -169,10 +176,12 @@ function Backup() {
   }, []);
 
   async function restore(f: File) {
-    if (!window.confirm('Restoring replaces everything in this browser with the backup. Continue?')) return;
+    if (!window.confirm('Restoring replaces everything in this browser with the backup. A copy of what is here now is downloaded first. Continue?')) return;
     try {
-      await importBackup(JSON.parse(await f.text()));
-      setMsg('Restored.');
+      const backup = validateBackup(JSON.parse(await f.text()));
+      await downloadJsonBackup('marginalia-before-restore');
+      await importBackup(backup);
+      setMsg('Restored. What was here before is in the file named marginalia-before-restore.');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'That file could not be restored.');
     }

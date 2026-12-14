@@ -17,13 +17,41 @@ export interface Backup {
   tables: Record<TableName, unknown[]>;
 }
 
+/** The fields the app cannot run without, per table. Anything else passes through untouched. */
+const str = z.string();
+const num = z.number();
+const ROWS: Record<TableName, z.ZodType> = {
+  drafts: z.looseObject({ id: str, kind: str, title: str, text: str, words: num, createdAt: num, updatedAt: num }),
+  versions: z.looseObject({ draftId: str, text: str, words: num, savedAt: num }),
+  sessions: z.looseObject({ id: str, date: str, step: str, startedAt: num, study: z.array(str) }),
+  lessons: z.looseObject({ id: str, content: z.looseObject({}) }),
+  projects: z.looseObject({ id: str, title: str }),
+  readingLog: z.looseObject({ id: str, title: str }),
+  wordLog: z.looseObject({ id: str, date: str, projectId: str, words: num }),
+};
+
 const BackupSchema = z.object({
   app: z.literal('marginalia'),
   version: z.literal(1),
   exportedAt: z.string(),
   settings: z.record(z.string(), z.unknown()),
-  tables: z.object(Object.fromEntries(TABLES.map((t) => [t, z.array(z.record(z.string(), z.unknown()))])) as Record<TableName, z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>),
+  tables: z.object(Object.fromEntries(TABLES.map((t) => [t, z.array(ROWS[t])])) as Record<TableName, z.ZodArray<z.ZodType>>),
 });
+
+/**
+ * Checks a parsed backup file without touching any data. Throws a readable Error, naming the table
+ * and row when a row is damaged, so a bad file is refused before anything is replaced.
+ */
+export function validateBackup(input: unknown): Backup {
+  const parsed = BackupSchema.safeParse(input);
+  if (parsed.success) return parsed.data as Backup;
+  const issue = parsed.error.issues[0];
+  const [top, table, row, field] = issue?.path ?? [];
+  if (top === 'tables' && typeof table === 'string' && typeof row === 'number') {
+    throw new Error(`This backup is damaged: ${table} row ${row + 1}${typeof field === 'string' ? `, field “${field}”` : ''} is missing or the wrong type. Nothing was changed.`);
+  }
+  throw new Error('This file is not a Marginalia backup (or it is damaged). Nothing was changed.');
+}
 
 export async function exportBackup(): Promise<Backup> {
   const tables = {} as Record<TableName, unknown[]>;
@@ -38,16 +66,15 @@ export async function exportBackup(): Promise<Backup> {
  * backup come back from the server rather than being lost.
  */
 export async function importBackup(input: unknown): Promise<void> {
-  const parsed = BackupSchema.safeParse(input);
-  if (!parsed.success) throw new Error('This file is not a Marginalia backup (or it is damaged).');
-  const { tables, settings } = parsed.data;
+  const { tables, settings } = validateBackup(input);
   const linked = getSyncLink() !== null;
   const now = Date.now();
   const synced = new Set<string>(SYNC_TABLES);
   await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.tombstones, db.syncBase], async () => {
     for (const t of TABLES) {
+      const rows = tables[t] as Record<string, unknown>[];
       await db.table(t).clear();
-      await db.table(t).bulkPut(linked && synced.has(t) ? tables[t].map((r) => ({ ...r, updatedAt: now })) : tables[t]);
+      await db.table(t).bulkPut(linked && synced.has(t) ? rows.map((r) => ({ ...r, updatedAt: now })) : rows);
     }
     if (linked) {
       await db.tombstones.clear();
@@ -123,9 +150,9 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function downloadJsonBackup(): Promise<void> {
+export async function downloadJsonBackup(prefix = 'marginalia-backup'): Promise<void> {
   const backup = await exportBackup();
-  downloadBlob(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }), `marginalia-backup-${localDate()}.json`);
+  downloadBlob(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }), `${prefix}-${localDate()}.json`);
   updateSettings({ lastBackupAt: Date.now() });
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../data/db';
 import type { Draft, LessonContent, Session as SessionT, SessionStep } from '../../data/types';
@@ -7,15 +7,20 @@ import { Editor } from '../editor/Editor';
 import { LessonBody, Passage, ExerciseBrief } from '../lessons/LessonView';
 import { useLesson } from '../lessons/useLesson';
 import { FeedbackView, Round2View } from './FeedbackView';
+import { ConstraintStrip, MeasuredPanel } from './Measures';
+import { MarginNotes, type Span } from './MarginNotes';
+import { rulesFor } from '../../lib/constraints';
 import { Chat } from './Chat';
 import { SessionRecord } from './SessionRecord';
 import { warmupFor } from '../../curriculum/warmups';
-import { reviewLesson, wordRange } from './actions';
+import { ensureDraft, reviewLesson, wordRange, type DraftField } from './actions';
 import { addUsage, hasKey, onUsage, toAiError } from '../../ai/client';
 import { getFeedback } from '../../ai/tutor';
 import { draft1Scores, runRevisionCheck } from './revisionCheck';
-import { MICRO_CONSTRAINTS, recurringWeakness } from '../../ai/context';
-import { useApiKey } from '../../lib/settings';
+import { MICRO_CONSTRAINTS, microText } from '../../ai/context';
+import { WEAKNESS_LABELS } from '../../ai/schemas';
+import { effectiveFocus } from '../../ai/focus';
+import { useApiKey, useSettings } from '../../lib/settings';
 import { localDate } from '../../lib/dates';
 import { countWords } from '../../lib/words';
 
@@ -23,26 +28,12 @@ const LABEL: Record<SessionStep, string> = {
   warmup: 'Warm-up', lesson: 'Lesson', study: 'Study', draft: 'Draft', feedback: 'Feedback', revise: 'Revise', reflect: 'Reflect', done: 'Done',
 };
 
-type DraftField = 'warmupId' | 'draft1Id' | 'draft2Id';
-const inflight = new Set<string>();
-
-/** Create a session's draft exactly once, even under StrictMode double effects. */
-async function ensureDraft(sessionId: string, field: DraftField, make: () => Promise<Draft>): Promise<void> {
-  const key = `${sessionId}:${field}`;
-  if (inflight.has(key)) return;
-  inflight.add(key);
-  const fresh = await db.sessions.get(sessionId);
-  if (fresh?.[field]) return;
-  const d = await make();
-  await db.sessions.update(sessionId, { [field]: d.id } as Partial<SessionT>);
-}
-
 /** The draft id comes from the live session row; the effect only makes sure it exists. */
 function useDraft(session: SessionT, field: DraftField, make: () => Promise<Draft>): string | undefined {
   const id = session[field];
   const makeRef = useRef(make);
   useEffect(() => {
-    if (!id) ensureDraft(session.id, field, makeRef.current);
+    if (!id) ensureDraft(session.id, field, makeRef.current).catch(() => undefined); // a failed attempt is retried on the next mount
   }, [id, session.id, field]);
   return id;
 }
@@ -55,6 +46,7 @@ export function Session({ id }: { id: string }) {
   const [useSeed, setUseSeed] = useState(false);
   const [panel, setPanel] = useState(false);
   const autoGen = useRef(false);
+  const settings = useSettings();
   useApiKey();
 
   // Count this session's AI spend.
@@ -111,8 +103,8 @@ export function Session({ id }: { id: string }) {
   }
 
   const range = wordRange(lesson, session.longform);
-  const recurring = allSessions ? recurringWeakness(allSessions) : undefined;
-  const micro = lesson.microConstraint ?? (written && recurring ? MICRO_CONSTRAINTS[recurring] : null);
+  const focus = allSessions ? effectiveFocus(allSessions, settings.focus) : undefined;
+  const micro = lesson.microConstraint ?? (written && focus ? MICRO_CONSTRAINTS[focus.tag] : null);
   const hasPassage = Boolean(lesson.modelPassage.text);
   const steps: SessionStep[] =
     session.kind === 'review'
@@ -152,7 +144,7 @@ export function Session({ id }: { id: string }) {
           </p>
         )}
 
-        {session.step === 'warmup' && <WarmupStep session={session} lesson={lesson} onNext={next} />}
+        {session.step === 'warmup' && <WarmupStep session={session} lesson={lesson} focusNote={focus ? `Your focus is ${WEAKNESS_LABELS[focus.tag].replace(/\s*\(.*\)$/, '').toLowerCase()}. ${microText(focus.tag)}` : null} onNext={next} />}
         {session.step === 'lesson' && (
           <div>
             <LessonBody lesson={lesson} />
@@ -162,7 +154,7 @@ export function Session({ id }: { id: string }) {
         {session.step === 'study' && <StudyStep session={session} lesson={lesson} onNext={next} />}
         {session.step === 'draft' && <DraftStep session={session} lesson={lesson} range={range} micro={micro} onNext={next} />}
         {session.step === 'feedback' && <FeedbackStep session={session} lesson={lesson} range={range} onNext={next} />}
-        {session.step === 'revise' && <ReviseStep session={session} lesson={lesson} onNext={next} />}
+        {session.step === 'revise' && <ReviseStep session={session} lesson={lesson} micro={micro} onNext={next} />}
         {session.step === 'reflect' && <ReflectStep session={session} lesson={lesson} />}
         {session.step === 'done' && <DoneStep session={session} lesson={lesson} />}
       </div>
@@ -176,7 +168,7 @@ export function Session({ id }: { id: string }) {
   );
 }
 
-function WarmupStep({ session, lesson, onNext }: { session: SessionT; lesson: LessonContent; onNext: () => void }) {
+function WarmupStep({ session, lesson, focusNote, onNext }: { session: SessionT; lesson: LessonContent; focusNote: string | null; onNext: () => void }) {
   const draftId = useDraft(session, 'warmupId', () => createDraft('warmup', `Warm-up ${localDate()}`, { sessionId: session.id, lessonId: session.lessonId, track: lesson.track }));
   const prompt = warmupFor(session.lessonId, lesson.track);
   return (
@@ -186,6 +178,7 @@ function WarmupStep({ session, lesson, onNext }: { session: SessionT; lesson: Le
         <h1>Warm-up</h1>
         <p className="lede" style={{ color: 'var(--ink)' }}>{prompt}</p>
         <p className="small muted">Five minutes without stopping. Write first, read second: the lesson comes after. If the prompt doesn't pull you, write about anything; the point is to get the pen moving.</p>
+        {focusNote && <p className="small muted">Optional, while the pen moves: <strong>{focusNote}</strong></p>}
       </div>
       {draftId && <Editor draftId={draftId} timerMinutes={5} label="Warm-up freewrite" placeholder="Begin." />}
       <div className="row hide-in-focus" style={{ marginTop: 16 }}>
@@ -234,6 +227,8 @@ function DraftStep({ session, lesson, range, micro, onNext }: { session: Session
     createDraft('draft1', `${lesson.title} — Draft 1`, { lessonId: lesson.id === 'review' ? undefined : lesson.id, track: lesson.track, sessionId: session.id }),
   );
   const [words, setWords] = useState(0);
+  const [text, setText] = useState<string | null>(null);
+  const rules = useMemo(() => rulesFor([...lesson.exercise.constraints, micro]), [lesson, micro]);
   return (
     <div>
       <div className="hide-in-focus">
@@ -241,7 +236,8 @@ function DraftStep({ session, lesson, range, micro, onNext }: { session: Session
         {session.kind === 'review' && <p className="lede">{lesson.hook}</p>}
         <ExerciseBrief lesson={lesson} range={range} micro={micro} />
       </div>
-      {draftId && <Editor draftId={draftId} minWords={range.min} maxWords={range.max} onWords={setWords} label="Draft 1" />}
+      <ConstraintStrip rules={rules} text={text} />
+      {draftId && <Editor draftId={draftId} minWords={range.min} maxWords={range.max} onWords={setWords} onText={setText} label="Draft 1" />}
       <div className="row hide-in-focus" style={{ marginTop: 16 }}>
         <button className="primary" disabled={words < range.min} onClick={onNext}>Submit Draft 1</button>
         {words < range.min && <span className="small muted">The lesson completes only with a draft of at least {range.min} words.</span>}
@@ -257,13 +253,17 @@ function FeedbackStep({ session, lesson, range, onNext }: { session: SessionT; l
   const [offline, setOffline] = useState(!hasKey());
   const [scores, setScores] = useState<Record<string, number>>(session.selfScores ?? {});
   const [priority, setPriority] = useState(session.selfPriority ?? '');
+  const draft1 = useLiveQuery(() => db.drafts.get(session.draft1Id ?? ''), [session.draft1Id]);
 
   async function ask() {
     setBusy(true);
     setError(null);
     try {
-      const draft = await db.drafts.get(session.draft1Id!);
-      const feedback1 = await getFeedback(lesson, draft?.text ?? '', range);
+      const [draft, warm] = await Promise.all([db.drafts.get(session.draft1Id!), session.warmupId ? db.drafts.get(session.warmupId) : undefined]);
+      const feedback1 = await getFeedback(lesson, draft?.text ?? '', range, {
+        warmup: warm?.text,
+        study: lesson.questions.map((question, i) => ({ question, answer: session.study[i] ?? '' })),
+      });
       await db.sessions.update(session.id, { feedback1 });
     } catch (e) {
       setError(toAiError(e).message);
@@ -277,6 +277,7 @@ function FeedbackStep({ session, lesson, range, onNext }: { session: SessionT; l
       <div>
         <h1>Feedback</h1>
         <FeedbackView result={session.feedback1} />
+        <MeasuredPanel text={draft1?.text ?? ''} />
         <button className="primary" style={{ marginTop: 16 }} onClick={onNext}>Revise</button>
       </div>
     );
@@ -289,6 +290,7 @@ function FeedbackStep({ session, lesson, range, onNext }: { session: SessionT; l
         <h1>Self-check</h1>
         {!hasKey() && <p className="note small">Mentor feedback needs your API key. <a href="#/settings">Add it in Settings</a> to get line-by-line feedback. For now, be your own first reader.</p>}
         <p>Reread Draft 1 aloud. Score it honestly against today's rubric: 3 is competent, 5 is rare.</p>
+        <MeasuredPanel text={draft1?.text ?? ''} title="What the numbers say about Draft 1" />
         <table className="small">
           <tbody>
             {lesson.rubric.map((r) => (
@@ -332,7 +334,7 @@ function FeedbackStep({ session, lesson, range, onNext }: { session: SessionT; l
   );
 }
 
-function ReviseStep({ session, lesson, onNext }: { session: SessionT; lesson: LessonContent; onNext: () => void }) {
+function ReviseStep({ session, lesson, micro, onNext }: { session: SessionT; lesson: LessonContent; micro: string | null; onNext: () => void }) {
   useApiKey();
   const draft1 = useLiveQuery(() => db.drafts.get(session.draft1Id ?? ''), [session.draft1Id]);
   const draftId = useDraft(session, 'draft2Id', async () => {
@@ -342,6 +344,9 @@ function ReviseStep({ session, lesson, onNext }: { session: SessionT; lesson: Le
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unchanged, setUnchanged] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<Span | null>(null);
+  const rules = useMemo(() => rulesFor([...lesson.exercise.constraints, micro]), [lesson, micro]);
 
   const f = session.feedback1;
   const p1 = f?.ok ? f.data.priorities[0] : undefined;
@@ -383,13 +388,15 @@ function ReviseStep({ session, lesson, onNext }: { session: SessionT; lesson: Le
             <p style={{ margin: 0 }}>Address the biggest problem the feedback named.</p>
           )}
         </div>
+        <MarginNotes result={f} text={text} onFind={(at) => setReveal({ ...at })} />
         <details style={{ margin: '12px 0' }}>
           <summary>Draft 1 (for reference)</summary>
           <div className="prose" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>{draft1?.text}</div>
         </details>
         <p className="small muted">Ten minutes. Your Draft 1 is copied below; change what priority 1 asks you to change.</p>
       </div>
-      {draftId && <Editor draftId={draftId} timerMinutes={10} label="Draft 2" />}
+      <ConstraintStrip rules={rules} text={text} />
+      {draftId && <Editor draftId={draftId} timerMinutes={10} label="Draft 2" onText={setText} reveal={reveal} />}
       <div className="stack hide-in-focus" style={{ marginTop: 16 }}>
         {session.feedback2 && <Round2View result={session.feedback2} before={draft1Scores(session)} />}
         {error && <p className="note error" role="alert">{error}</p>}

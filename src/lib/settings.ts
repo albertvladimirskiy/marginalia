@@ -5,6 +5,10 @@ import { DEFAULT_ROTATION } from './scheduler';
 
 export type Intensity = 'gentle' | 'standard' | 'blunt';
 
+/** The student's own account of who they are as a writer: the mentor reads it before every round. */
+export const DEFAULT_PROFILE =
+  'I am a college student (finance major, data science minor) training to become a serious writer of essays, fiction, philosophical prose, screenplays and eventually a novel. I admire Dostoevsky, Sartre, Camus, Nietzsche, Tolstoy, Hemingway and Seneca.';
+
 export interface Settings {
   name: string;
   writingTime: string;
@@ -19,6 +23,12 @@ export interface Settings {
   /** Indexed by Date.getDay(): 0 = Sunday. */
   rotation: Slot[];
   onboarded: boolean;
+  /** Who you are as a writer, in your words. Read by the mentor. */
+  profile: string;
+  /** A weakness tag you chose as your standing focus; '' lets the app suggest one from the trend. */
+  focus: string;
+  /** The date (YYYY-MM-DD) the chosen focus was set. */
+  focusSince: string;
   lastBackupAt: number | null;
   usageTotal: Usage;
   /** When a synced setting last changed on any device (ms). 0 = never. Not user-facing. */
@@ -26,7 +36,7 @@ export interface Settings {
 }
 
 /** Settings that follow you between devices. Theme, font size, backup time and cost stay per device. */
-export const SYNCED_KEYS = ['name', 'writingTime', 'intensity', 'warmup', 'nudge', 'timerMinutes', 'model', 'lessonModel', 'rotation', 'onboarded'] as const;
+export const SYNCED_KEYS = ['name', 'writingTime', 'intensity', 'warmup', 'nudge', 'timerMinutes', 'model', 'lessonModel', 'rotation', 'onboarded', 'profile', 'focus', 'focusSince'] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   name: '',
@@ -41,6 +51,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lessonModel: 'claude-haiku-5-5',
   rotation: DEFAULT_ROTATION,
   onboarded: false,
+  profile: DEFAULT_PROFILE,
+  focus: '',
+  focusSince: '',
   lastBackupAt: null,
   usageTotal: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
   syncAt: 0,

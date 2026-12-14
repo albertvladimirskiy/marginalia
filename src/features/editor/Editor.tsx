@@ -29,6 +29,10 @@ interface Props {
   preview?: boolean;
   label?: string;
   onWords?: (words: number) => void;
+  /** Called with the text on every change, for live checks beside the editor. */
+  onText?: (text: string) => void;
+  /** Select this span of the text and scroll to it (a new object each time, so the same span can be asked for twice). */
+  reveal?: { start: number; end: number } | null;
 }
 
 /** Copies the textarea's text metrics into a hidden mirror to find the caret's y offset. */
@@ -51,7 +55,7 @@ function caretTop(ta: HTMLTextAreaElement): number {
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder, preview, label = 'Your draft', onWords }: Props) {
+export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder, preview, label = 'Your draft', onWords, onText, reveal }: Props) {
   const settings = useSettings();
   const [text, setText] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
@@ -205,6 +209,9 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
 
   const words = text ? countWords(text) : 0;
   useEffect(() => onWords?.(words), [words, onWords]);
+  useEffect(() => {
+    if (text !== null) onText?.(text);
+  }, [text, onText]);
 
   function onChange(value: string) {
     setText(value);
@@ -214,6 +221,15 @@ export function Editor({ draftId, timerMinutes, minWords, maxWords, placeholder,
     if (nudge) setNudge(null);
     typed.current = true;
   }
+
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!reveal || !ta) return;
+    ta.focus();
+    ta.setSelectionRange(reveal.start, reveal.end);
+    const y = window.scrollY + ta.getBoundingClientRect().top + caretTop(ta);
+    window.scrollTo({ top: Math.max(0, y - window.innerHeight * 0.3), behavior: 'smooth' });
+  }, [reveal]);
 
   async function restore(versionId: number) {
     flush(true);

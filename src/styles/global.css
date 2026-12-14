@@ -203,3 +203,11 @@ del::before { content: ' [cut] '; }
   background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 12%, transparent); font-size: 0.9rem;
 }
+
+/* Live constraint checks beside the editor. */
+.strip { position: sticky; top: 0; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--rule); padding: 6px 0; margin: 8px 0; }
+.strip summary { cursor: pointer; font-size: 0.9rem; color: var(--muted); }
+.strip ul { margin: 6px 0 0; }
+.strip .status { font-variant: small-caps; letter-spacing: 0.03em; color: var(--muted); margin-right: 4px; }
+.strip .fail .status { color: var(--accent); font-weight: 600; }
+.strip .list > li { padding: 3px 0; border: none; }

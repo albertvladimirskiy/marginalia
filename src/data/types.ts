@@ -55,8 +55,9 @@ export interface CachedLesson {
 
 export type SessionStep = 'warmup' | 'lesson' | 'study' | 'draft' | 'feedback' | 'revise' | 'reflect' | 'done';
 
-export type FeedbackResult = { ok: true; data: Feedback } | { ok: false; raw: string };
-export type Round2Result = { ok: true; data: Round2 } | { ok: false; raw: string };
+/** `unverified`: quotes the mentor gave that could not be found word for word in the draft. */
+export type FeedbackResult = { ok: true; data: Feedback; unverified?: string[] } | { ok: false; raw: string };
+export type Round2Result = { ok: true; data: Round2; unverified?: string[] } | { ok: false; raw: string };
 
 export interface ChatMsg {
   role: 'user' | 'assistant';

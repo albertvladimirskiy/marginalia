@@ -1,4 +1,5 @@
 import { db } from '../data/db';
+import { analyze, type Metrics } from '../lib/metrics';
 import type { Session } from '../data/types';
 import { syllabusById } from '../curriculum';
 import { WEAKNESS_LABELS, type WeaknessTag } from './schemas';
@@ -18,32 +19,27 @@ export function weaknessProfile(sessions: Session[]): WeaknessCount[] {
   return [...counts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
 }
 
-/** A tag counts as recurring once it shows up in at least 3 of the recent rounds. */
-export const RECURRING_THRESHOLD = 3;
-
-export function recurringWeakness(sessions: Session[]): WeaknessTag | undefined {
-  const top = weaknessProfile(sessions)[0];
-  return top && top.count >= RECURRING_THRESHOLD ? top.tag : undefined;
-}
-
 /** Offline micro-constraints for written lessons, keyed by weakness. */
 export const MICRO_CONSTRAINTS: Record<WeaknessTag, string> = {
   abstraction: 'Recurring weakness — abstraction: no abstract noun may stand as the subject of a sentence.',
   cliche: 'Recurring weakness — cliché: after drafting, find every phrase you have heard before and replace it with something observed.',
-  'hedging-passive': 'Recurring weakness — hedging/passive: no "seemed", "somewhat", "perhaps", and no passive voice.',
+  'hedging-passive': 'Recurring weakness — hedging/passive: Banned: seemed, somewhat, perhaps, maybe, rather, quite. Use no passive voice.',
   'telling-not-showing': 'Recurring weakness — telling: name no emotion anywhere in the piece.',
-  'monotone-rhythm': 'Recurring weakness — rhythm: include at least two sentences under five words and one over thirty-five.',
+  'monotone-rhythm': 'Recurring weakness — rhythm: At least two sentences under 5 words. At least one sentence over 35 words.',
   'over-explaining': 'Recurring weakness — over-explaining: delete your final paragraph before submitting.',
   'vague-emotion': 'Recurring weakness — vague emotion: every feeling must be carried by a physical action or object.',
   'dialogue-as-exposition': 'Recurring weakness — exposition in dialogue: no character may say something the other already knows.',
   'weak-ending': 'Recurring weakness — endings: end on a concrete image or action, not a reflection.',
   'borrowed-voice': 'Recurring weakness — borrowed voice: use no word you would not say aloud to a friend.',
-  'filter-words': 'Recurring weakness — filter words: banned: saw, heard, felt, noticed, realized, watched.',
-  'flat-verbs': 'Recurring weakness — flat verbs: at most three forms of "to be" in the piece.',
+  'filter-words': 'Recurring weakness — filter words: Banned: saw, heard, felt, noticed, realized, watched.',
+  'flat-verbs': 'Recurring weakness — flat verbs: At most three forms of "to be" in the piece.',
   'unclear-stakes': 'Recurring weakness — stakes: by the end of the first paragraph the reader must know what could be lost.',
   'structural-drift': 'Recurring weakness — drift: write a one-line purpose above the draft and cut anything that does not serve it.',
   'unsupported-claim': 'Recurring weakness — unsupported claims: every claim gets a concrete example in the same paragraph.',
 };
+
+/** The practice instruction for a weakness, without the "Recurring weakness — x:" lead. */
+export const microText = (tag: WeaknessTag): string => MICRO_CONSTRAINTS[tag].replace(/^Recurring weakness — [^:]+: /, '');
 
 /** Compressed rolling summary of the last ~10 sessions. Deterministic: no AI call needed. */
 export function rollingSummary(sessions: Session[]): string {
@@ -62,19 +58,20 @@ export function rollingSummary(sessions: Session[]): string {
     .join('\n');
 }
 
-/** Previous 5 score sets, to anchor calibration. */
-export function previousScores(sessions: Session[]): string {
-  const rows = sessions
-    .filter((s) => s.feedback1?.ok)
-    .sort((a, b) => b.startedAt - a.startedAt)
-    .slice(0, 5)
-    .map((s) => (s.feedback1?.ok ? `${s.date}: ${s.feedback1.data.scores.map((x) => `${x.criterion} ${x.score}`).join(', ')}` : ''));
-  return rows.length ? rows.join('\n') : 'No previous scores.';
-}
-
 export function profileText(sessions: Session[]): string {
   const p = weaknessProfile(sessions).slice(0, 5);
   return p.length ? p.map((w) => `${WEAKNESS_LABELS[w.tag]} (${w.count})`).join(', ') : 'Not enough feedback yet.';
+}
+
+/** Measurements of the last `n` Draft 1s of finished lessons, oldest first. */
+export async function recentDraft1Metrics(sessions: Session[], n: number): Promise<Metrics[]> {
+  const ids = sessions
+    .filter((s) => s.completedAt && s.draft1Id)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, n)
+    .map((s) => s.draft1Id!);
+  const drafts = await db.drafts.bulkGet(ids);
+  return drafts.flatMap((d) => (d ? [analyze(d.text)] : [])).reverse();
 }
 
 export async function loadSessions(): Promise<Session[]> {
