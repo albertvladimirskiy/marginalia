@@ -23,6 +23,7 @@ export function seedProject(): Project {
     dailyGoal: 500,
     workshop: [],
     createdAt: Date.now(),
+    updatedAt: 0,
   };
 }
 
@@ -53,5 +54,6 @@ export function seedReadingLog(): ReadingEntry[] {
     read: false,
     notes: '',
     noticed: '',
+    updatedAt: 0,
   }));
 }

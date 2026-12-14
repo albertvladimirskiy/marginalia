@@ -7,6 +7,11 @@ import { DEFAULT_ROTATION, type Slot } from '../../lib/scheduler';
 import { TRACKS } from '../../curriculum';
 import { reminderIcs } from '../../lib/ics';
 import { downloadBlob } from '../../data/backup';
+import { SyncSettings } from './SyncSettings';
+import { WEAKNESS_LABELS, WEAKNESS_TAGS } from '../../ai/schemas';
+import { microText } from '../../ai/context';
+import { effectiveFocus } from '../../ai/focus';
+import { localDate } from '../../lib/dates';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SLOTS: { id: Slot; label: string }[] = [
@@ -24,6 +29,9 @@ export function Settings() {
   const [draftKey, setDraftKey] = useState('');
   const [show, setShow] = useState(false);
   const lastSession = useLiveQuery(() => db.sessions.orderBy('date').reverse().filter((x) => x.usage.costUsd > 0).first(), []);
+  const sessions = useLiveQuery(() => db.sessions.toArray(), []);
+  const suggested = sessions ? effectiveFocus(sessions, '') : undefined;
+  const focus = sessions ? effectiveFocus(sessions, s.focus) : undefined;
   const set = <K extends keyof S>(k: K, v: S[K]) => updateSettings({ [k]: v } as Partial<S>);
 
   return (
@@ -44,6 +52,14 @@ export function Settings() {
         <p className="small muted">Open the file to add a repeating daily event to your calendar. No notifications server is involved.</p>
       </div>
 
+      <div className="field">
+        <label htmlFor="profile">About you as a writer</label>
+        <textarea id="profile" rows={4} value={s.profile} onChange={(e) => set('profile', e.target.value)} />
+        <p className="small muted">In your own words: what you are training for, what you admire, what you want from the mentor. It reads this before every round, so keep it true and current.</p>
+      </div>
+
+      <SyncSettings />
+
       <h2>The mentor</h2>
       <fieldset className="field" style={{ border: 'none', padding: 0 }}>
         <legend className="small muted">Intensity: changes tone, never honesty</legend>
@@ -54,6 +70,21 @@ export function Settings() {
         </div>
       </fieldset>
 
+      <div className="field">
+        <label htmlFor="focus">Standing focus</label>
+        <select
+          id="focus"
+          value={s.focus}
+          onChange={(e) => updateSettings({ focus: e.target.value, focusSince: e.target.value ? localDate() : '' })}
+        >
+          <option value="">Let the app suggest one{suggested ? ` (now: ${WEAKNESS_LABELS[suggested.tag]})` : ' (needs a few feedback rounds)'}</option>
+          {WEAKNESS_TAGS.map((t) => <option key={t} value={t}>{WEAKNESS_LABELS[t]}</option>)}
+        </select>
+        <p className="small muted">
+          One skill to work on across sessions. The mentor checks each draft against it, written lessons carry its constraint, and Today keeps it in view.
+          {focus && <> <strong>{WEAKNESS_LABELS[focus.tag]}:</strong> {microText(focus.tag)}</>}
+        </p>
+      </div>
       <div className="field">
         <label htmlFor="key">Anthropic API key</label>
         <p className="note small">

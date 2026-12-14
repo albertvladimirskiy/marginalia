@@ -9,6 +9,28 @@ import { saneRange } from '../../lib/wordRange';
 
 const ZERO = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
 
+export type DraftField = 'warmupId' | 'draft1Id' | 'draft2Id';
+const inflight = new Set<string>();
+
+/**
+ * Create a session's draft exactly once, even under StrictMode double effects. If creating it fails
+ * the in-flight mark is cleared, so the next attempt (a remount, a retry) can try again.
+ */
+export async function ensureDraft(sessionId: string, field: DraftField, make: () => Promise<Draft>): Promise<void> {
+  const key = `${sessionId}:${field}`;
+  if (inflight.has(key)) return;
+  inflight.add(key);
+  try {
+    const fresh = await db.sessions.get(sessionId);
+    if (fresh?.[field]) return;
+    const d = await make();
+    await db.sessions.update(sessionId, { [field]: d.id } as Partial<Session>);
+  } catch (e) {
+    inflight.delete(key);
+    throw e;
+  }
+}
+
 export async function startLessonSession(lessonId: string, longform = false): Promise<void> {
   const session: Session = {
     id: uid(),

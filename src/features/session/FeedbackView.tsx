@@ -1,5 +1,11 @@
 import type { FeedbackResult, Round2Result } from '../../data/types';
 import { WEAKNESS_LABELS } from '../../ai/schemas';
+import { DIMENSION_LABELS } from '../../ai/dimensions';
+
+/** Shown under a quote the mentor gave that is not in the student's text word for word. */
+function NotFound() {
+  return <p className="small muted" style={{ marginTop: 0 }}>Not found word for word in your text. Treat this one as the mentor’s paraphrase.</p>;
+}
 
 export function FeedbackView({ result }: { result: FeedbackResult }) {
   if (!result.ok) {
@@ -11,6 +17,8 @@ export function FeedbackView({ result }: { result: FeedbackResult }) {
     );
   }
   const f = result.data;
+  const bad = new Set(result.unverified ?? []);
+  const dimensions = f.dimensions ?? [];
   return (
     <section className="stack">
       <div>
@@ -20,6 +28,7 @@ export function FeedbackView({ result }: { result: FeedbackResult }) {
       <div>
         <h3>Strongest moment</h3>
         <blockquote className="passage">{f.strongest_moment.quote}</blockquote>
+        {bad.has(f.strongest_moment.quote) && <NotFound />}
         <p>{f.strongest_moment.reason}</p>
       </div>
       <div>
@@ -29,6 +38,7 @@ export function FeedbackView({ result }: { result: FeedbackResult }) {
             <li key={i} style={{ marginBottom: 16 }}>
               <strong>{p.issue}</strong>
               <blockquote className="passage">{p.evidence}</blockquote>
+              {bad.has(p.evidence) && <NotFound />}
               <p><span className="muted">Why it matters:</span> {p.why_it_matters}</p>
               <p><span className="muted">Technique:</span> {p.technique_to_apply}</p>
               <p><span className="muted">Example:</span> <em>{p.micro_example}</em></p>
@@ -54,6 +64,28 @@ export function FeedbackView({ result }: { result: FeedbackResult }) {
         </table>
         <p className="small muted">3 is competent. 5 is rare.</p>
       </div>
+      {dimensions.length > 0 && (
+        <div>
+          <h3>Core dimensions</h3>
+          <table className="scores small">
+            <tbody>
+              {dimensions.map((d) => (
+                <tr key={d.dimension}>
+                  <td>{DIMENSION_LABELS[d.dimension]}</td>
+                  <td aria-label={`${d.score} out of 5`}>{d.score} / 5</td>
+                  <td className="muted">{d.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="small muted">The same eight, scored against fixed anchors every time, so they can be compared across weeks. <a href="#/archive?tab=progress">See your progress</a>.</p>
+        </div>
+      )}
+      {f.follow_through && (
+        <div className="note">
+          <strong>Follow-through.</strong> {f.follow_through}
+        </div>
+      )}
       {f.weakness_tags.length > 0 && (
         <p className="row small">{f.weakness_tags.map((t) => <span key={t} className="tag">{WEAKNESS_LABELS[t]}</span>)}</p>
       )}
@@ -73,6 +105,7 @@ export function Round2View({ result, before }: { result: Round2Result; before?: 
     <section className="card">
       <p style={{ marginTop: 0 }}><strong>{verdict}</strong></p>
       <blockquote className="passage">{r.evidence}</blockquote>
+      {result.unverified?.includes(r.evidence) && <NotFound />}
       {r.improved && <p><span className="muted">Better:</span> {r.improved}</p>}
       {r.worse && <p><span className="muted">Worse:</span> {r.worse}</p>}
       {scores.length > 0 && (

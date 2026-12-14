@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DIMENSIONS } from './dimensions';
 
 /** Fixed taxonomy for the Weakness Profile. Feedback may only use these tags. */
 export const WEAKNESS_TAGS = [
@@ -44,6 +45,12 @@ const score = z.object({
   justification: z.string(),
 });
 
+const dimensionScore = z.object({
+  dimension: z.enum(DIMENSIONS),
+  score: z.number().int().min(1).max(5),
+  note: z.string().describe('At most 12 words, tied to something in the draft.'),
+});
+
 export const FeedbackSchema = z.object({
   reader_response: z.string().describe('3-5 sentences as a smart first-time reader: what pulled you in, where you drifted or got confused.'),
   strongest_moment: z.object({
@@ -64,7 +71,12 @@ export const FeedbackSchema = z.object({
     .max(3),
   revision_challenge: z.string().describe('One concrete constraint for Draft 2.'),
   scores: z.array(score).min(4).max(6),
+  dimensions: z.array(dimensionScore).length(DIMENSIONS.length).describe('Every fixed dimension exactly once, scored against its written anchors.'),
   weakness_tags: z.array(z.enum(WEAKNESS_TAGS)).max(4),
+  follow_through: z
+    .string()
+    .nullable()
+    .describe('One or two sentences: does this draft show progress on the standing focus or last commitment, if given? Quote the draft. Otherwise null.'),
   next_step: z.string(),
 });
 export type Feedback = z.infer<typeof FeedbackSchema>;

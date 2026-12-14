@@ -9,6 +9,7 @@ import { useSettings } from '../../lib/settings';
 import { navigate } from '../../lib/router';
 import { epigraphFor } from '../../masters/epigraphs';
 import { openSession, reviewCandidates, startLessonSession, startReviewSession } from '../session/actions';
+import { FocusCard } from './FocusCard';
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -91,6 +92,8 @@ export function Today() {
       <p className="small" style={{ marginTop: 16 }}>
         <button className="link" onClick={quickPage}>Short on time? Write {MIN_DAILY_WORDS} words.</button>
       </p>
+
+      <FocusCard sessions={sessions} />
 
       <p className="muted small" style={{ marginTop: 32 }}>
         {wordsToday > 0 ? `${wordsToday} words today` : 'Nothing on the page yet today'}

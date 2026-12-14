@@ -3,6 +3,7 @@ import { createDraft } from '../../data/drafts';
 import { Editor } from '../editor/Editor';
 import { setApiKey, updateSettings, useSettings, type Intensity } from '../../lib/settings';
 import { navigate } from '../../lib/router';
+import { LinkForm } from '../settings/SyncSettings';
 
 const DAY0_PROMPT = 'In 100 words: what do you most want to write, and what has stopped you?';
 
@@ -73,7 +74,12 @@ export function Onboarding() {
           <button type="button" className="link" onClick={finish}>Skip</button>
         </div>
       </form>
-      <p className="small muted" style={{ marginTop: 24 }}>Your writing is stored only in this browser. Export backups from the Archive.</p>
+      <details style={{ marginTop: 24 }}>
+        <summary>Already use Marginalia on another device?</summary>
+        <p className="small muted">Link this one to your sync Worker to bring your pages and settings over. On an iPhone or iPad, do this from the installed Home Screen app.</p>
+        <LinkForm onLinked={() => navigate('/')} />
+      </details>
+      <p className="small muted" style={{ marginTop: 24 }}>Your writing is stored in this browser. Export backups from the Archive, or link a sync Worker in Settings to keep it on your other devices too.</p>
     </main>
   );
 }

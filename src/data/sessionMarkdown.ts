@@ -1,5 +1,6 @@
 import type { FeedbackResult, Round2Result, Session } from './types';
 import { WEAKNESS_LABELS } from '../ai/schemas';
+import { DIMENSION_LABELS } from '../ai/dimensions';
 import { diffDrafts, diffStats } from '../lib/diff';
 
 const yaml = (v: string) => JSON.stringify(v);
@@ -8,11 +9,13 @@ const quote = (t: string) => t.split('\n').map((l) => `> ${l}`).join('\n');
 export function feedbackToMarkdown(f: FeedbackResult): string {
   if (!f.ok) return `*Unstructured mentor feedback:*\n\n${f.raw}`;
   const d = f.data;
+  const loose = new Set(f.unverified ?? []);
+  const flag = (q: string) => (loose.has(q) ? '\n\n*(Not found word for word in the draft.)*' : '');
   return [
     '### As a reader',
     d.reader_response,
     '### Strongest moment',
-    quote(d.strongest_moment.quote),
+    quote(d.strongest_moment.quote) + flag(d.strongest_moment.quote),
     '',
     d.strongest_moment.reason,
     '### Priorities',
@@ -21,7 +24,7 @@ export function feedbackToMarkdown(f: FeedbackResult): string {
         [
           `${i + 1}. **${p.issue}**`,
           '',
-          quote(p.evidence),
+          quote(p.evidence) + flag(p.evidence),
           '',
           `   - Why it matters: ${p.why_it_matters}`,
           `   - Technique: ${p.technique_to_apply}`,
@@ -33,6 +36,8 @@ export function feedbackToMarkdown(f: FeedbackResult): string {
     d.revision_challenge,
     '### Scores',
     d.scores.map((s) => `- ${s.criterion}: ${s.score}/5 — ${s.justification}`).join('\n'),
+    ...(d.dimensions?.length ? ['### Core dimensions', d.dimensions.map((x) => `- ${DIMENSION_LABELS[x.dimension]}: ${x.score}/5 — ${x.note}`).join('\n')] : []),
+    d.follow_through ? `**Follow-through:** ${d.follow_through}` : '',
     d.weakness_tags.length ? `**Weakness tags:** ${d.weakness_tags.map((t) => WEAKNESS_LABELS[t]).join(', ')}` : '',
     `**Next step:** ${d.next_step}`,
   ]

@@ -10,6 +10,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { z } from 'zod';
 import type { Usage } from '../data/types';
 import { getApiKey, getSettings, updateSettings } from '../lib/settings';
+import { getSyncLink } from '../sync/storage';
 
 export const MODELS = [
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 — fastest, cheapest', inPerM: 0.1, outPerM: 0.5 },
@@ -66,8 +67,20 @@ export function addUsage(a: Usage, b: Usage): Usage {
   return { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, costUsd: a.costUsd + b.costUsd };
 }
 
+/**
+ * Where mentor calls go. A key saved in this browser is used directly. Otherwise a device
+ * linked to a Worker that holds a key sends them through it (the sync token stands in for the key).
+ */
+function route(): { apiKey: string; baseURL?: string; viaWorker: boolean } | null {
+  const key = getApiKey();
+  if (key) return { apiKey: key, viaWorker: false };
+  const link = getSyncLink();
+  return link?.ai ? { apiKey: link.token, baseURL: `${link.url}/anthropic`, viaWorker: true } : null;
+}
+
+/** The mentor is available: a key in this browser, or a linked Worker that holds one. */
 export function hasKey(): boolean {
-  return getApiKey().length > 0;
+  return route() !== null;
 }
 
 /** Fired when this page is older than the files on the server; the update banner listens. */
@@ -107,14 +120,14 @@ export async function jsonFormat(schema: z.ZodType): Promise<Anthropic.Beta.Beta
 }
 
 export async function callModel(opts: CallOptions): Promise<CallResult> {
-  const apiKey = getApiKey();
-  if (!apiKey) throw new AiError('no-key', 'Add your Anthropic API key in Settings to get mentor feedback.');
+  const where = route();
+  if (!where) throw new AiError('no-key', 'Add your Anthropic API key in Settings to get mentor feedback.');
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     throw new AiError('offline', 'You are offline. Your writing is saved; the mentor needs a connection.');
   }
 
   const SDK = (await lazyLoad(() => import('@anthropic-ai/sdk'))).default;
-  const client = new SDK({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
+  const client = new SDK({ apiKey: where.apiKey, ...(where.baseURL ? { baseURL: where.baseURL } : {}), dangerouslyAllowBrowser: true, maxRetries: 2 });
   const fallback = FALLBACK_MODELS.has(opts.model);
 
   try {
@@ -145,7 +158,7 @@ export async function callModel(opts: CallOptions): Promise<CallResult> {
     }
     return { text, usage };
   } catch (e) {
-    throw e instanceof AiError ? e : fromSdkError(SDK, e);
+    throw e instanceof AiError ? e : fromSdkError(SDK, e, where.viaWorker);
   }
 }
 
@@ -162,9 +175,11 @@ export function toAiError(e: unknown): AiError {
   return new AiError('unknown', e instanceof Error ? e.message : 'Something went wrong talking to the mentor.');
 }
 
-function fromSdkError(Anthropic: typeof import('@anthropic-ai/sdk').default, e: unknown): AiError {
+function fromSdkError(Anthropic: typeof import('@anthropic-ai/sdk').default, e: unknown, viaWorker = false): AiError {
   if (e instanceof Anthropic.APIUserAbortError) return new AiError('aborted', 'Stopped.');
-  if (e instanceof Anthropic.AuthenticationError) return new AiError('auth', 'Your API key was rejected (401). Check it in Settings.');
+  if (e instanceof Anthropic.AuthenticationError) {
+    return new AiError('auth', viaWorker ? 'Your sync Worker rejected this device’s token (401). Link the device again in Settings.' : 'Your API key was rejected (401). Check it in Settings.');
+  }
   if (e instanceof Anthropic.PermissionDeniedError) return new AiError('permission', 'This key is not allowed to use that model (403). Check the key’s workspace or pick another model in Settings.');
   if (e instanceof Anthropic.NotFoundError) return new AiError('bad-request', 'The selected model was not found (404). Pick another model in Settings.');
   if (e instanceof Anthropic.RateLimitError) {

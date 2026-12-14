@@ -101,10 +101,14 @@ function move<T>(arr: T[], i: number, d: -1 | 1): T[] {
 
 function WriteTab({ project, upd }: TabProps) {
   const chapters = useLiveQuery(() => db.drafts.where('projectId').equals(project.id).sortBy('order'), [project.id]);
-  const today = useLiveQuery(() => db.wordLog.get(`${localDate()}|${project.id}`), [project.id]);
+  const today = useLiveQuery(async () => {
+    let words = 0;
+    await db.wordLog.where('projectId').equals(project.id).filter((r) => r.date === localDate()).each((r) => (words += r.words));
+    return words;
+  }, [project.id]);
   const [open, setOpen] = useState<string | null>(null);
   if (!chapters) return null;
-  const written = today?.words ?? 0;
+  const written = today ?? 0;
   const current = open ?? chapters[chapters.length - 1]?.id ?? null;
 
   async function addChapter() {
