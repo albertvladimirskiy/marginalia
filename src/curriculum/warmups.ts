@@ -65,6 +65,14 @@ export const WARMUPS: Record<string, string> = {
   'fi-08': 'Pick an object near you. Write the present moment, then the first memory it brings, then come back.',
   'p-08': 'What does it mean to waste something? List five examples and one case you are not sure about.',
   'st-07': 'Write one sentence of sixty words or more about walking to the nearest shop, following your attention wherever it goes.',
+  'fi-09': 'Write a paragraph in which someone explains why they were completely right about something, and gives themselves away.',
+  'e-09': 'Write the single sentence you would put at the top of a note asking someone to make a decision this week.',
+  'fi-10': 'Write the five-line outline of a story about someone who has to sell something they do not want to sell.',
+  'p-09': 'Write down two things you believe that cannot both be true. Say why each seems true.',
+  'st-08': 'Write five exact facts about a winter you remember, one line each: a date, a number, a place, an object, a name.',
+  'e-10': 'Pick a company you follow. Write what the market seems to believe about it, in one sentence, and one thing you suspect it has wrong.',
+  'e-11': 'Copy out one sentence from an email or notice you received this week. Underline who is doing what. If nobody is, say so.',
+  'fi-11': 'Write the last line of the last story you read, from memory. Then write a different last line.',
 };
 
 const TRACK_POOLS: Record<TrackId, string[]> = {

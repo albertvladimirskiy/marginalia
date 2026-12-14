@@ -19,7 +19,7 @@ Node 20+ (built with Node 25). The Worker and sync tests (`worker.test.ts`, `pro
 
 ### API key
 
-Settings → *Anthropic API key*. Use a **dedicated key with a spending limit**. The key is stored in this browser's localStorage only, sent only to `api.anthropic.com`, and never included in backups. Without a key, the 59 hand-written lessons, writing, the self-check feedback path, the Studio and the Archive all work; the app tells you where a key would add mentor feedback.
+Settings → *Anthropic API key*. Use a **dedicated key with a spending limit**. The key is stored in this browser's localStorage only, sent only to `api.anthropic.com`, and never included in backups. Without a key, the 67 hand-written lessons, writing, the self-check feedback path, the Studio and the Archive all work; the app tells you where a key would add mentor feedback.
 
 Default models: feedback and chat on `claude-sonnet-5-5`, lesson generation on `claude-haiku-5-5`. Both are selectable in Settings (Haiku 5.5 / Sonnet 5.5 / Opus 5.5).
 
@@ -56,7 +56,7 @@ Routing uses `#/hash` URLs, so Pages needs no SPA fallback. To serve from a cust
   { level: 2, title: 'The unsent letter', objective: 'One sentence.', masterLens: 'Seneca: …', exerciseSeed: '…' }
   ```
   The id (`e-19`), default prerequisite (the previous lesson in the track), default rubric and estimated minutes are filled in by `build()`. Override any of them on the row. Any entry without a written lesson is generated just-in-time by the Tutor and cached in IndexedDB.
-- **Fully written lessons** (59: all twenty Foundations lessons, level 1 of every other track, and the first sixteen lessons beyond it in the order the scheduler reaches them) live in `src/curriculum/foundations-a.ts`, `foundations-b.ts`, `foundations-c.ts`, `level1-*.ts` and `level2-*.ts` as `LessonContent` objects, registered in `WRITTEN_LESSONS` (`src/curriculum/index.ts`). A written lesson for any syllabus id overrides generation. The test suite checks every level-1 lesson is written, bodies are 350–600 words, passages are short and sourced, with 2 questions and 3 pitfalls.
+- **Fully written lessons** (67: all twenty Foundations lessons, level 1 of every other track, and the first twenty-four lessons beyond it in the order the scheduler reaches them) live in `src/curriculum/foundations-a.ts`, `foundations-b.ts`, `foundations-c.ts`, `level1-*.ts` and `level2-*.ts` as `LessonContent` objects, registered in `WRITTEN_LESSONS` (`src/curriculum/index.ts`). A written lesson for any syllabus id overrides generation. The test suite checks every level-1 lesson is written, bodies are 350–600 words, passages are short and sourced, with 2 questions and 3 pitfalls.
 - **Copyright:** lesson prose must be original. Model passages: public-domain texts in public-domain translations only, short excerpts.
 
 ## Adding masters
@@ -103,7 +103,7 @@ No router, UI kit, or state library: hash routing is 20 lines (`src/lib/router.t
 src/
   ai/           client.ts (the only API gateway), prompts.ts, schemas.ts (zod), structured.ts (validate → repair once → raw), tutor.ts, context.ts,
                 dimensions.ts (the eight fixed score dimensions and anchors), quotes.ts (verbatim-quote verification), focus.ts (standing focus)
-  curriculum/   syllabus.ts (122 entries), foundations-a/b/c.ts + level1-*.ts + level2-*.ts (59 written lessons), types.ts
+  curriculum/   syllabus.ts (122 entries), foundations-a/b/c.ts + level1-*.ts + level2-*.ts (67 written lessons), types.ts
   masters/      masters.ts (20), epigraphs.ts
   data/         db.ts (Dexie schema + seed), drafts.ts (autosave, word log, versions), backup.ts (JSON + Markdown ZIP), types.ts
   sync/         protocol.ts (wire types), stamp.ts (updatedAt hooks, deleteRecord), merge.ts (pure decide), engine.ts (pull, merge, push), storage.ts, runtime.ts (triggers, link/unlink)
@@ -162,7 +162,7 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 - Feedback now carries more: about 600 more input tokens for the dimension anchors, the measured facts and the session context, and eight more scored fields in the output. Expect roughly 10–20% more per round than before; the cost card in Settings shows the real figure.
 - Quotes are verified in first-round feedback, the revision check and the Imitation Gym. Editor-mode notes are free text with no structured quote field, so they are not checked.
 - Model passages were transcribed from well-known public-domain texts; spot-check them against Project Gutenberg if exact wording matters to you.
-- **Lessons beyond level 1 are being written in the order the scheduler reaches them** (22 of 85 so far; the other 63 are still generated). Where no public-domain text fit, the passage is an original demonstration and says so in its source line. Quoted public-domain lines were typed from memory and have not been checked against Gutenberg.
+- **Lessons beyond level 1 are being written in the order the scheduler reaches them** (30 of 85 so far; the other 55 are still generated). Where no public-domain text fit, the passage is an original demonstration and says so in its source line. Quoted public-domain lines were typed from memory and have not been checked against Gutenberg.
 - **Sync was verified against a real Worker handler on SQLite and in two browser profiles, not against a deployed Cloudflare Worker, and not on a real iPhone.** `wrangler deploy --dry-run` bundles the Worker. First run: link two devices and edit the same draft on both.
 - Sync is eventual, not live: a change reaches the other device within about a minute while it is open and visible, or on its next open. Offline edits sync when the connection returns.
 - Backups still work independently of sync; without a link, restoring replaces everything.
@@ -170,6 +170,6 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 - Archive search is an in-memory substring match (fine for thousands of drafts).
 - Daily reminders are an `.ics` calendar file only, by design (no push server).
 - Browsers may decline `navigator.storage.persist()`; the Archive shows the status.
-- Main bundle is ~329 kB gzipped (React, Dexie, zod, Markdown, and the text of 59 written lessons); the SDK (~80 kB) loads on first mentor call.
+- Main bundle is ~329 kB gzipped (React, Dexie, zod, Markdown, and the text of 67 written lessons); the SDK (~80 kB) loads on first mentor call.
 - `npm audit` reports moderate/low advisories in build-time tooling only (typescript-eslint, workbox-build); `npm audit --omit=dev` is clean.
 - Not built (stretch): Cloudflare Worker proxy, spaced repetition of techniques, weekly review report.
