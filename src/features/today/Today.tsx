@@ -9,6 +9,7 @@ import { useSettings } from '../../lib/settings';
 import { navigate } from '../../lib/router';
 import { epigraphFor } from '../../masters/epigraphs';
 import { openSession, reviewCandidates, startLessonSession, startReviewSession } from '../session/actions';
+import { effectiveFocus } from '../../ai/focus';
 import { FocusCard } from './FocusCard';
 
 const WEEK_MS = 7 * 86_400_000;
@@ -24,7 +25,7 @@ export function Today() {
 
   const { sessions, drafts, projects, log } = data;
   const completed = new Set(sessions.filter((s) => s.completedAt && s.lessonId && s.kind === 'lesson').map((s) => s.lessonId!));
-  const candidates = reviewCandidates(drafts, sessions);
+  const candidates = reviewCandidates(drafts, sessions, effectiveFocus(sessions, settings.focus)?.tag);
   const plan = planToday({
     date: today,
     syllabus: SYLLABUS,

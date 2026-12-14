@@ -154,6 +154,7 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 33. During revision, each priority is pinned to the passage it quotes: a margin note says whether that passage is still in Draft 2 and "Find it" selects it in the editor; once it is gone, the note says it was changed or cut.
 34. **Foundations 15–20 take the Thursday style slot** after the fortnight, about six weeks, then the slot returns to the style track. If your rotation in Settings already has a Foundations day, nothing changes. The Imitation Gym's evidence quote is verified like the mentor's other quotes: a near-miss is snapped to your words, and one that cannot be found is labelled as the mentor's paraphrase.
 35. **Five-minute drill** (`#/drill`, linked from the focus card on Today): three sentences from your own recent drafts that trip your standing focus, which you rewrite. Code measures each rewrite with the same approximate counters as the Progress tab (filter words, forms of “to be”, hedges and possible passives, sentence-length variation, or word count for a cut-by-a-third economy drill). No key needed, nothing is sent anywhere, and nothing is saved. It cannot tell whether you kept the meaning.
+36. **Review days pick the draft that shows your focus most.** When the standing focus has a counter (filter words, “to be”, hedges and passives, sentence-length variation), Sunday's review offers the eligible draft with the worst number first; otherwise it is the oldest untouched draft, as before.
 
 ## Known limits
 
