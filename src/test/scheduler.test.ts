@@ -18,7 +18,7 @@ describe('syllabus', () => {
     expect(fortnight.every((id) => WRITTEN_LESSONS.has(id))).toBe(true);
     const level1 = SYLLABUS.filter((e) => e.level === 1);
     expect(level1.every((e) => WRITTEN_LESSONS.has(e.id)), level1.filter((e) => !WRITTEN_LESSONS.has(e.id)).map((e) => e.id).join()).toBe(true);
-    expect(WRITTEN_LESSONS.size).toBe(51);
+    expect(WRITTEN_LESSONS.size).toBe(59);
     for (const l of WRITTEN_LESSONS.values()) {
       const entry = SYLLABUS.find((e) => e.id === l.id);
       expect(entry?.track, l.id).toBe(l.track);

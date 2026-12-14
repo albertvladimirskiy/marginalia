@@ -57,6 +57,14 @@ export const WARMUPS: Record<string, string> = {
   'f-18': 'Write about something that upset you this week in the calmest voice you can manage. Report only what could be recorded.',
   'f-19': 'Write one very long sentence about a feeling, and save its main verb for the last word.',
   'f-20': 'Reread something you wrote recently. Write one sentence saying what it was trying to do.',
+  'e-07': 'Write down a moment from before you were twelve, as you saw it then. One plain paragraph, nothing you could not have known.',
+  'fi-07': 'Summarize ten years of one friendship in five sentences. Then pick one afternoon and slow down.',
+  'p-07': 'Write down a claim you believe and the strongest objection to it. Do not answer the objection yet.',
+  'st-06': 'Write down an embarrassing admission in the exact words you would use with a friend.',
+  'e-08': 'Write about a small habit of yours in plain, exact detail. Do not say what it means yet.',
+  'fi-08': 'Pick an object near you. Write the present moment, then the first memory it brings, then come back.',
+  'p-08': 'What does it mean to waste something? List five examples and one case you are not sure about.',
+  'st-07': 'Write one sentence of sixty words or more about walking to the nearest shop, following your attention wherever it goes.',
 };
 
 const TRACK_POOLS: Record<TrackId, string[]> = {
