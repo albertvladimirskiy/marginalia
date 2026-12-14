@@ -44,7 +44,9 @@ const noScope = (s: string) => s.replace(/(?<!,)\s+(?:in|throughout|across)\s+(?
 function itemsOf(raw: string): string[] {
   const cleaned = noScope(raw.replace(/[“”"]/g, '')).trim().toLowerCase();
   if (cleaned === 'to be') return TO_BE.slice();
-  return cleaned.split(/\s*(?:,|\/|\bor\b|\band\b)\s*/).map((t) => t.replace(/[’]/g, "'").trim()).filter(Boolean);
+  // With commas, "and"/"or" only count as separators after one ("a, b, and c"), so an item like "and then" survives.
+  const sep = cleaned.includes(',') ? /\s*,\s*(?:(?:and|or)\s+)?|\s*\/\s*/ : /\s*\/\s*|\s+(?:and|or)\s+/;
+  return cleaned.split(sep).map((t) => t.replace(/[’]/g, "'").trim()).filter(Boolean);
 }
 
 /** How many times each item occurs (whole words / phrases, case-insensitive). */

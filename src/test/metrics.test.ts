@@ -82,6 +82,9 @@ describe('recognise', () => {
     expect(run('At most three uses of was/were in the whole piece.', 'It was. It was. It were. It was.')[0]).toMatchObject({ ok: false, detail: '4 so far' });
     expect(run('At most three forms of "to be" in the piece.', 'It is. They are. We be.')[0]).toMatchObject({ ok: true });
     expect(run('Banned: in conclusion, to sum up, in summary, this essay.', 'In summary, it works.')[0]).toMatchObject({ ok: false, detail: 'in summary ×1' });
+    expect(run('Banned: and then, after that.', 'Then he left. He ran, and then slept.')[0]).toMatchObject({ ok: false, detail: 'and then ×1' });
+    expect(run('Banned: saw, heard, and felt.', 'She felt cold.')[0]).toMatchObject({ ok: false, detail: 'felt ×1' });
+    expect(run('Banned: saw or heard.', 'She heard it.')[0]).toMatchObject({ ok: false, detail: 'heard ×1' });
   });
   it('at least N sentences under/over M words', () => {
     expect(run('At least three sentences under 6 words.', 'Go. Stop now. Run fast away. A longer sentence goes here for sure.')[0]).toMatchObject({ ok: true });

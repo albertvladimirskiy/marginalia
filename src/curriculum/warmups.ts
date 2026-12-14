@@ -51,6 +51,12 @@ export const WARMUPS: Record<string, string> = {
   'p-05': 'Write about something small you did that you have never quite admitted was unkind. Defend it as if you were on trial.',
   'st-05': 'Write a paragraph confessing a petty vanity, in a voice that keeps interrupting itself.',
   'p-06': 'Write a two-sentence story in which a rule is obeyed to a bad end.',
+  'f-15': 'Write the story of a place you know in five sentences, one for each paragraph you would write if you had room.',
+  'f-16': 'Write about this morning in four sentences, each joined to the last by "but" or "so".',
+  'f-17': 'Write down five words you overuse. For each, find a more exact word and say what it changes.',
+  'f-18': 'Write about something that upset you this week in the calmest voice you can manage. Report only what could be recorded.',
+  'f-19': 'Write one very long sentence about a feeling, and save its main verb for the last word.',
+  'f-20': 'Reread something you wrote recently. Write one sentence saying what it was trying to do.',
 };
 
 const TRACK_POOLS: Record<TrackId, string[]> = {
