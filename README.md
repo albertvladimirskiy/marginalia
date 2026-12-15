@@ -19,7 +19,7 @@ Node 20+ (built with Node 25). The Worker and sync tests (`worker.test.ts`, `pro
 
 ### API key
 
-Settings → *Anthropic API key*. Use a **dedicated key with a spending limit**. The key is stored in this browser's localStorage only, sent only to `api.anthropic.com`, and never included in backups. Without a key, the 59 hand-written lessons, writing, the self-check feedback path, the Studio and the Archive all work; the app tells you where a key would add mentor feedback.
+Settings → *Anthropic API key*. Use a **dedicated key with a spending limit**. The key is stored in this browser's localStorage only, sent only to `api.anthropic.com`, and never included in backups. Without a key, the 67 hand-written lessons, writing, the self-check feedback path, the Studio and the Archive all work; the app tells you where a key would add mentor feedback.
 
 Default models: feedback and chat on `claude-sonnet-5-5`, lesson generation on `claude-haiku-5-5`. Both are selectable in Settings (Haiku 5.5 / Sonnet 5.5 / Opus 5.5).
 
@@ -56,7 +56,7 @@ Routing uses `#/hash` URLs, so Pages needs no SPA fallback. To serve from a cust
   { level: 2, title: 'The unsent letter', objective: 'One sentence.', masterLens: 'Seneca: …', exerciseSeed: '…' }
   ```
   The id (`e-19`), default prerequisite (the previous lesson in the track), default rubric and estimated minutes are filled in by `build()`. Override any of them on the row. Any entry without a written lesson is generated just-in-time by the Tutor and cached in IndexedDB.
-- **Fully written lessons** (59: all twenty Foundations lessons, level 1 of every other track, and the first sixteen lessons beyond it in the order the scheduler reaches them) live in `src/curriculum/foundations-a.ts`, `foundations-b.ts`, `foundations-c.ts`, `level1-*.ts` and `level2-*.ts` as `LessonContent` objects, registered in `WRITTEN_LESSONS` (`src/curriculum/index.ts`). A written lesson for any syllabus id overrides generation. The test suite checks every level-1 lesson is written, bodies are 350–600 words, passages are short and sourced, with 2 questions and 3 pitfalls.
+- **Fully written lessons** (67: all twenty Foundations lessons, level 1 of every other track, and the first twenty-four lessons beyond it in the order the scheduler reaches them) live in `src/curriculum/foundations-a.ts`, `foundations-b.ts`, `foundations-c.ts`, `level1-*.ts` and `level2-*.ts` as `LessonContent` objects, registered in `WRITTEN_LESSONS` (`src/curriculum/index.ts`). A written lesson for any syllabus id overrides generation. The test suite checks every level-1 lesson is written, bodies are 350–600 words, passages are short and sourced, with 2 questions and 3 pitfalls.
 - **Copyright:** lesson prose must be original. Model passages: public-domain texts in public-domain translations only, short excerpts.
 
 ## Adding masters
@@ -103,7 +103,7 @@ No router, UI kit, or state library: hash routing is 20 lines (`src/lib/router.t
 src/
   ai/           client.ts (the only API gateway), prompts.ts, schemas.ts (zod), structured.ts (validate → repair once → raw), tutor.ts, context.ts,
                 dimensions.ts (the eight fixed score dimensions and anchors), quotes.ts (verbatim-quote verification), focus.ts (standing focus)
-  curriculum/   syllabus.ts (122 entries), foundations-a/b/c.ts + level1-*.ts + level2-*.ts (59 written lessons), types.ts
+  curriculum/   syllabus.ts (122 entries), foundations-a/b/c.ts + level1-*.ts + level2-*.ts (67 written lessons), types.ts
   masters/      masters.ts (20), epigraphs.ts
   data/         db.ts (Dexie schema + seed), drafts.ts (autosave, word log, versions), backup.ts (JSON + Markdown ZIP), types.ts
   sync/         protocol.ts (wire types), stamp.ts (updatedAt hooks, deleteRecord), merge.ts (pure decide), engine.ts (pull, merge, push), storage.ts, runtime.ts (triggers, link/unlink)
@@ -152,14 +152,17 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 31. **Eight fixed dimensions** (clarity, concreteness, economy, precision, rhythm, structure, voice, depth) are scored 1–5 on every mentor round against written anchors at 1, 3 and 5, alongside the lesson's own rubric. The prompt no longer shows earlier scores or asks the model to stay consistent with them, because that anchored scores to the model's own past numbers. The Archive's Progress tab shows each dimension's trend (the first and last few rounds averaged) and the measured numbers over time; rounds scored before this existed have no dimensions and are left out.
 32. **The mentor reads the whole session**, not only Draft 1: your warm-up freewrite (as unedited voice), your study answers, your standing focus (with its measured trend where one exists), and what you said you would try in your last reflection. A `follow_through` note says whether the draft shows it. The student blurb is no longer hardcoded: Settings → "About you as a writer", synced between devices.
 33. During revision, each priority is pinned to the passage it quotes: a margin note says whether that passage is still in Draft 2 and "Find it" selects it in the editor; once it is gone, the note says it was changed or cut.
+34. **Foundations 15–20 take the Thursday style slot** after the fortnight, about six weeks, then the slot returns to the style track. If your rotation in Settings already has a Foundations day, nothing changes. The Imitation Gym's evidence quote is verified like the mentor's other quotes: a near-miss is snapped to your words, and one that cannot be found is labelled as the mentor's paraphrase.
+35. **Five-minute drill** (`#/drill`, linked from the focus card on Today): three sentences from your own recent drafts that trip your standing focus, which you rewrite. Code measures each rewrite with the same approximate counters as the Progress tab (filter words, forms of “to be”, hedges and possible passives, sentence-length variation, or word count for a cut-by-a-third economy drill). No key needed, nothing is sent anywhere, and nothing is saved. It cannot tell whether you kept the meaning.
+36. **Review days pick the draft that shows your focus most.** When the standing focus has a counter (filter words, “to be”, hedges and passives, sentence-length variation), Sunday's review offers the eligible draft with the worst number first; otherwise it is the oldest untouched draft, as before.
 
 ## Known limits
 
 - **Live API calls were not exercised during the build** (no key was available). Request shapes follow the installed SDK's types and the current docs; the parsing, repair and fallback logic is unit-tested with a mocked model, and the prompts the mentor receives are asserted in tests. The no-key and offline paths were checked in a browser. Check one feedback round on first use. In particular, how the real model scores the eight dimensions against their anchors, and how often it needs the one quote repair, are untested; a small eval set (a few drafts with planted flaws) is the next thing to build once a key is available.
 - Feedback now carries more: about 600 more input tokens for the dimension anchors, the measured facts and the session context, and eight more scored fields in the output. Expect roughly 10–20% more per round than before; the cost card in Settings shows the real figure.
-- Imitation Gym and Editor-mode quotes are not verified yet; only first-round feedback and the revision check are.
+- Quotes are verified in first-round feedback, the revision check and the Imitation Gym. Editor-mode notes are free text with no structured quote field, so they are not checked.
 - Model passages were transcribed from well-known public-domain texts; spot-check them against Project Gutenberg if exact wording matters to you.
-- **Lessons beyond level 1 are being written in the order the scheduler reaches them** (22 of 85 so far; the other 63 are still generated). Where no public-domain text fit, the passage is an original demonstration and says so in its source line. Quoted public-domain lines were typed from memory and have not been checked against Gutenberg.
+- **Lessons beyond level 1 are being written in the order the scheduler reaches them** (30 of 85 so far; the other 55 are still generated). Where no public-domain text fit, the passage is an original demonstration and says so in its source line. Quoted public-domain lines were typed from memory and have not been checked against Gutenberg.
 - **Sync was verified against a real Worker handler on SQLite and in two browser profiles, not against a deployed Cloudflare Worker, and not on a real iPhone.** `wrangler deploy --dry-run` bundles the Worker. First run: link two devices and edit the same draft on both.
 - Sync is eventual, not live: a change reaches the other device within about a minute while it is open and visible, or on its next open. Offline edits sync when the connection returns.
 - Backups still work independently of sync; without a link, restoring replaces everything.
@@ -167,6 +170,6 @@ Domain logic (`lib/`, `data/`, `ai/`, `curriculum/`) has no React imports except
 - Archive search is an in-memory substring match (fine for thousands of drafts).
 - Daily reminders are an `.ics` calendar file only, by design (no push server).
 - Browsers may decline `navigator.storage.persist()`; the Archive shows the status.
-- Main bundle is ~329 kB gzipped (React, Dexie, zod, Markdown, and the text of 59 written lessons); the SDK (~80 kB) loads on first mentor call.
+- Main bundle is ~329 kB gzipped (React, Dexie, zod, Markdown, and the text of 67 written lessons); the SDK (~80 kB) loads on first mentor call.
 - `npm audit` reports moderate/low advisories in build-time tooling only (typescript-eslint, workbox-build); `npm audit --omit=dev` is clean.
 - Not built (stretch): Cloudflare Worker proxy, spaced repetition of techniques, weekly review report.

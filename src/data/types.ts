@@ -26,7 +26,7 @@ export interface Draft {
   projectId?: string;
   /** Chapter order inside a project. */
   order?: number;
-  imitation?: { masterId: string; technique: string; judgment?: ImitationJudgment };
+  imitation?: { masterId: string; technique: string; judgment?: ImitationJudgment; /** Evidence quotes that could not be found word for word in the attempt. */ unverified?: string[] };
   editorNotes?: EditorNotes;
 }
 

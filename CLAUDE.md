@@ -17,10 +17,10 @@ Daily writing tutor PWA. Vite + React 19 + TypeScript (strict, `noUncheckedIndex
 - `src/data/db.ts`: Dexie schema v1 + first-run seed (novel project, reading log). Bump the version and add an upgrade if the schema changes.
 - `src/data/drafts.ts`: `saveDraftText` is the single write path for writing. It logs positive word deltas to `wordLog` (streak/stats source) and snapshots versions (max 20).
 - `src/sync/` (device sync) and `worker/` (Cloudflare Worker: D1 store + Anthropic proxy). Records carry `updatedAt`, stamped by Dexie hooks in `stamp.ts`. `merge.ts` (`decide`) is pure; `engine.ts` does pull → merge → push over an injected transport; `runtime.ts` owns triggers and link/unlink. `client.ts` falls back to the linked Worker's `/anthropic` proxy when there is no local key.
-- `src/lib/scheduler.ts` (rotation) and `src/lib/streak.ts` are pure and unit-tested; keep them free of React and Dexie.
+- `src/lib/scheduler.ts` (rotation) and `src/lib/streak.ts` are pure and unit-tested; keep them free of React and Dexie. `src/lib/drill.ts` (five-minute drills on the student's own sentences, `#/drill`) is pure too: it picks items and judges rewrites with `metrics.ts`, no model.
 - `src/features/session/Session.tsx`: the step machine (warmup → lesson → study → draft → feedback → revise → reflect → done). Session drafts are created once via `ensureDraft`; read their ids from the live session row. A finished session renders `SessionRecord` (the history view); it must never trigger lesson generation.
 - `src/data/sessionMarkdown.ts`: pure session → Markdown (feedback written out), used by the ZIP export.
-- Curriculum: `src/curriculum/syllabus.ts` (rows per track), 59 written lessons in `foundations-*.ts`, `level1-*.ts` and `level2-*.ts` (a test requires every level-1 entry to have one; level-2 lessons are written in arrival order). Some model passages are labelled original demonstrations where no public-domain text fit.
+- Curriculum: `src/curriculum/syllabus.ts` (rows per track), 67 written lessons in `foundations-*.ts`, `level1-*.ts` and `level2-*.ts` (a test requires every level-1 entry to have one; level-2 lessons are written in arrival order). Some model passages are labelled original demonstrations where no public-domain text fit.
 
 ## Conventions
 

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { callModel, jsonFormat } from './client';
 import { analyze, changeForMentor, metricsForMentor } from '../lib/metrics';
 import { effectiveFocus, FOCUS_METRIC, focusBrief, lastCommitment } from './focus';
-import { quoteProblem, verifyFeedback, verifyRound2 } from './quotes';
+import { quoteProblem, verifyFeedback, verifyImitation, verifyRound2 } from './quotes';
 import { getStructured, type Structured } from './structured';
 import {
   EDITOR_TASK, FEEDBACK_TASK, IMITATION_TASK, LESSON_TASK, MENTOR_CHAT_TASK, PREMISE_ADDENDUM,
@@ -160,14 +160,19 @@ Word range: ${longform ? '800-1500 (long-form day)' : '200-600'}
   return structured(LessonContentSchema, LESSON_TASK, user, getSettings().lessonModel, 'low');
 }
 
-export async function judgeImitation(master: Master, technique: string, attempt: string): Promise<Structured<ImitationJudgment>> {
+export type ImitationOutcome = { ok: true; data: ImitationJudgment; unverified: string[] } | { ok: false; raw: string };
+
+export async function judgeImitation(master: Master, technique: string, attempt: string): Promise<ImitationOutcome> {
   const user = `<master>${master.name}</master>
 <technique>${technique}</technique>
 <method_notes>${master.method}</method_notes>
 <attempt>
 ${attempt}
 </attempt>`;
-  return structured(ImitationJudgmentSchema, IMITATION_TASK, user, getSettings().model);
+  const r = await structured(ImitationJudgmentSchema, IMITATION_TASK, user, getSettings().model, 'medium', (j) => quoteProblem(verifyImitation(j, attempt).unverified));
+  if (!r.ok) return r;
+  const { judgment, unverified } = verifyImitation(r.data, attempt);
+  return { ok: true, data: judgment, unverified };
 }
 
 export async function editorNotes(premise: string, passage: string): Promise<Structured<EditorNotes>> {

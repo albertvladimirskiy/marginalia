@@ -2,6 +2,9 @@ import { db, uid } from '../../data/db';
 import type { Draft, LessonContent, Session } from '../../data/types';
 import { createDraft } from '../../data/drafts';
 import { localDate } from '../../lib/dates';
+import { analyze } from '../../lib/metrics';
+import { FOCUS_METRIC } from '../../ai/focus';
+import type { WeaknessTag } from '../../ai/schemas';
 import { getSettings } from '../../lib/settings';
 import { navigate } from '../../lib/router';
 import { LONGFORM_RANGE } from '../../lib/scheduler';
@@ -47,13 +50,21 @@ export async function startLessonSession(lessonId: string, longform = false): Pr
   navigate(`/session/${session.id}`);
 }
 
-/** Drafts worth revisiting: Draft 1/2 and freewrites at least 3 days old, oldest-untouched first, not reviewed already. */
-export function reviewCandidates(drafts: Draft[], sessions: Session[]): Draft[] {
+/**
+ * Drafts worth revisiting: Draft 1/2 and freewrites at least 3 days old, not reviewed already. Oldest-untouched first,
+ * except that when the standing focus has a counter, the draft that shows it most comes first.
+ */
+export function reviewCandidates(drafts: Draft[], sessions: Session[], focus?: WeaknessTag): Draft[] {
   const reviewed = new Set(sessions.map((s) => s.reviewOfId).filter(Boolean));
   const cutoff = Date.now() - 3 * 86_400_000;
+  const metric = focus && FOCUS_METRIC[focus];
+  // ponytail: analyses every candidate per call; memoize by draft id if the archive reaches the thousands.
+  const worst = (d: Draft) => (metric ? (metric.lowerIsBetter ? 1 : -1) * metric.value(analyze(d.text)) : 0);
   return drafts
     .filter((d) => ['draft1', 'draft2', 'freewrite'].includes(d.kind) && d.createdAt < cutoff && d.words >= 50 && !reviewed.has(d.id))
-    .sort((a, b) => a.updatedAt - b.updatedAt);
+    .map((d) => ({ d, w: worst(d) }))
+    .sort((a, b) => b.w - a.w || a.d.updatedAt - b.d.updatedAt)
+    .map((x) => x.d);
 }
 
 export async function startReviewSession(old: Draft): Promise<void> {

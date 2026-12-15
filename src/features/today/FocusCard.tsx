@@ -22,6 +22,7 @@ export function FocusCard({ sessions }: { sessions: Session[] }) {
             {trend.of > 0 && ` Named in ${trend.hits} of your last ${trend.of} rounds.`}
           </span>
           {cleared && <> None of your last three rounds mention it. <a href="#/settings">Choose the next focus.</a></>}
+          {' '}<a href="#/drill">Five-minute drill.</a>
         </p>
       )}
       {said && <p className="muted" style={{ margin: 0 }}>Last time you wrote: “{said.text}”</p>}
