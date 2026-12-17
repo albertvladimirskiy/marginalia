@@ -45,6 +45,9 @@ export function LinkForm({ onLinked }: { onLinked?: () => void }) {
       </div>
       {error && <p className="note error" role="alert">{error}</p>}
       <button type="submit" className="primary" disabled={busy || !normalizeWorkerUrl(url) || !token.trim()}>{busy ? 'Linking…' : 'Link this device'}</button>
+      <p className="small muted" style={{ marginTop: 8 }}>
+        Lost the token? You don’t need it. On a device that is still linked, open Settings → Sync between devices, press “Copy link for another device”, and paste that link into the first field.
+      </p>
     </form>
   );
 }
@@ -105,7 +108,7 @@ export function SyncSettings() {
         <button onClick={unlink}>Unlink this device</button>
       </div>
       <p className="small muted" style={{ marginTop: 8 }}>
-        The link contains your sync token: send it only to yourself. The token also lets whoever holds it use the Worker’s Anthropic key, so keep a spending limit on that key.
+        The link contains your sync token: send it only to yourself, and keep a copy in a private note or password manager so a device that loses its link can be relinked. The token also lets whoever holds it use the Worker’s Anthropic key, so keep a spending limit on that key.
       </p>
     </>
   );

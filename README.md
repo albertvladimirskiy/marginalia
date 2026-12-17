@@ -39,6 +39,8 @@ npx wrangler deploy
 
 Then, on the device that already holds your writing, open Settings → *Sync between devices*, enter the Worker URL (printed by `wrangler deploy`) and the token, and press *Link*. Use *Copy link for another device* and open that link on your phone: it links the phone, scrubs the token from the address bar, and pulls everything down. On an iPhone, open the link from the installed Home Screen app, because Safari and the Home Screen app keep separate storage. A fresh device can also link from the onboarding screen.
 
+If a device asks to be linked again, its browser dropped this site's storage (an iPhone clears Safari-tab sites that go unused, and the Home Screen app keeps its pages apart from Safari, so open the icon you linked from). Nothing is lost: your writing is on the Worker and your other device. On a device that still syncs, press *Copy link for another device* and paste it into the first field of the form; you never need the original token. If no device still has the link, run `npx wrangler secret put SYNC_TOKEN` with a new token and link again.
+
 Use a dedicated Anthropic key with a spending limit for the Worker. Whoever holds the sync token can spend that key, so treat the link like a password.
 
 ## Deploy to GitHub Pages
