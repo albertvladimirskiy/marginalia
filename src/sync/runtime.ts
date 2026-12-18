@@ -44,7 +44,7 @@ async function request(link: SyncLink, path: string, init: RequestInit): Promise
   } catch {
     throw new SyncError('offline', OFFLINE_MESSAGE);
   }
-  if (res.status === 401) throw new SyncError('auth', 'The Worker rejected this device’s token. Link the device again in Settings.');
+  if (res.status === 401) throw new SyncError('auth', 'The Worker rejected this device’s token. Copy a fresh link from a device that still syncs and link this one again in Settings.');
   if (res.status === 503) throw new SyncError('server', ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'The Worker is not set up yet.');
   if (!res.ok) throw new SyncError('server', `The Worker answered ${res.status}. Try again in a minute.`);
   return res;
