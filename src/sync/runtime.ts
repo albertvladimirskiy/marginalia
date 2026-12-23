@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { db } from '../data/db';
-import { applyRemoteSettings, getSettings, syncedSettings, updateSettings } from '../lib/settings';
+import { applyRemoteSettings, getSettings, settingsStamp, syncedSettings, updateSettings } from '../lib/settings';
 import { hasUnsynced, syncOnce, type SettingsPort, type SyncDeps } from './engine';
 import { MIN_TOKEN_LENGTH, type SyncRequest, type SyncResponse } from './protocol';
 import { onLocalWrite } from './stamp';
@@ -53,8 +53,8 @@ async function request(link: SyncLink, path: string, init: RequestInit): Promise
 const post = (link: SyncLink) => async (req: SyncRequest): Promise<SyncResponse> =>
   (await request(link, '/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) })).json();
 
-const settingsPort: SettingsPort = {
-  read: () => ({ at: getSettings().syncAt, data: syncedSettings() }),
+export const settingsPort: SettingsPort = {
+  read: () => ({ at: settingsStamp(), data: syncedSettings() }),
   apply: applyRemoteSettings,
 };
 
