@@ -25,6 +25,7 @@ Daily writing tutor PWA. Vite + React 19 + TypeScript (strict, `noUncheckedIndex
 ## Conventions
 
 - Synced tables: drafts, sessions, lessons, projects, readingLog, wordLog. Delete from them only through `deleteRecord` (`src/sync/stamp.ts`), which writes a tombstone; a bare `.delete()` never reaches the other device. Seeds carry `updatedAt: 0`. `wordLog` ids are per device (`date|projectId|deviceId`); read by summing rows, never by looking one up. `versions` is device-local.
+- `onboarded` only ever goes false to true across devices (`applyRemoteSettings` drops a remote false), and a device still in setup offers no settings to sync (`settingsStamp`); otherwise a blank device's defaults overwrite real settings and hide every page behind the welcome screen.
 - New synced setting keys go in `SYNCED_KEYS` in `src/lib/settings.ts`; `updateSettings` stamps `syncAt` for them. Anything that must not leave the device (key, theme, usage) stays out.
 - A schema change needs a new Dexie version with `updatedAt` stamped in its upgrade; a new synced table also goes in `SYNC_TABLES` (`src/sync/protocol.ts`).
 - The Editor must not blindly save over text another device changed: it tracks `base`/`own` and passes `baseText` to `saveDraftText`.

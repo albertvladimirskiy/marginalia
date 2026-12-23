@@ -114,7 +114,13 @@ export function applyRemoteSettings(data: Record<string, unknown>, at: number): 
     const want = DEFAULT_SETTINGS[k];
     if (v !== undefined && typeof v === typeof want && Array.isArray(v) === Array.isArray(want)) patch[k] = v;
   }
+  if (patch.onboarded === false) delete patch.onboarded; // one-way: no device can send another back to the welcome screen
   updateSettings({ ...patch, syncAt: at } as Partial<Settings>);
+}
+
+/** The time stamp this device offers its settings under. Zero until setup is done, so a blank device never overwrites real settings. */
+export function settingsStamp(): number {
+  return current.onboarded ? current.syncAt : 0;
 }
 
 export function useSettings(): Settings {
